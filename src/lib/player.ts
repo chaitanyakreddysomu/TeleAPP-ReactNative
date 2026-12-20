@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { coverArtworkUri } from '@/data/images';
 import { episodeSeconds, episodeTitle, getSeries, lastEpisode } from '@/data/series';
 
 import { isRealSeries, realEpisodes, realStreamUrl, trackView } from './catalog';
@@ -83,7 +84,7 @@ export function play(id: string, n: number, from?: number) {
   saveProgress();
   const realEpisode = isRealSeries(id) ? realEpisodes(id)?.[n - 1] : undefined;
   const source = realEpisode ? realStreamUrl(realEpisode.id) : (s.audio?.(n) ?? SAMPLE);
-  engine.load({ source, title: `Ep ${n} · ${episodeTitle(s, n)}`, artist: s.narrator ? `${s.name} · ${s.narrator}` : s.name });
+  engine.load({ source, title: `Ep ${n} · ${episodeTitle(s, n)}`, artist: s.narrator ? `${s.name} · ${s.narrator}` : s.name, artwork: coverArtworkUri(id) });
   engine.setSpeed(usePlayback.getState().speed);
   engine.play();
   if (realEpisode) {

@@ -1,4 +1,4 @@
-// import { getColors } from 'react-native-image-colors'; // needs a dev-client rebuild (native module) - re-enable extractAccent() below once that's done
+import { getColors } from 'react-native-image-colors';
 import { create } from 'zustand';
 
 import type { Genre, Series } from '@/data/series';
@@ -57,42 +57,35 @@ function safeGenre(g: string | null | undefined, id: string): Genre {
   return (GENRES as string[]).includes(g || '') ? (g as Genre) : GENRES[hash(id) % GENRES.length];
 }
 
-// function darken(hex: string, factor: number) {
-//   const n = parseInt(hex.replace('#', ''), 16);
-//   const c = (shift: number) => Math.round(((n >> shift) & 255) * factor).toString(16).padStart(2, '0');
-//   return `#${c(16)}${c(8)}${c(0)}`;
-// }
+function darken(hex: string, factor: number) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const c = (shift: number) => Math.round(((n >> shift) & 255) * factor).toString(16).padStart(2, '0');
+  return `#${c(16)}${c(8)}${c(0)}`;
+}
 
-// const extractedColors = new Map<string, { accent: string; deep: string }>();
+const extractedColors = new Map<string, { accent: string; deep: string }>();
 
-/**
- * Pulls the real cover's dominant colour so a series' theme actually matches its
- * artwork, instead of the hash-picked placeholder. Commented out for now - it
- * needs react-native-image-colors (native module, already installed), which
- * means a dev-client rebuild before it'll run (won't work in plain Expo Go).
- * Re-enable by uncommenting this function, its getColors import above, and its
- * call site in loadPlaylists() below.
- */
-// async function extractAccent(id: string, url: string) {
-//   if (extractedColors.has(id)) return extractedColors.get(id)!;
-//   try {
-//     const result = await getColors(url, { fallback: paletteFor(id).accent, cache: true, key: id, quality: 'low' });
-//     const accent =
-//       result.platform === 'android'
-//         ? result.dominant || result.vibrant || result.average
-//         : result.platform === 'ios'
-//           ? result.background || result.primary
-//           : result.platform === 'web'
-//             ? result.dominant
-//             : undefined;
-//     if (!accent) return null;
-//     const palette = { accent, deep: darken(accent, 0.12) };
-//     extractedColors.set(id, palette);
-//     return palette;
-//   } catch {
-//     return null;
-//   }
-// }
+/** Pulls the real cover's dominant colour so a series' theme actually matches its artwork, instead of the hash-picked placeholder. Needs react-native-image-colors (native module) - only runs in a real build, not plain Expo Go. */
+async function extractAccent(id: string, url: string) {
+  if (extractedColors.has(id)) return extractedColors.get(id)!;
+  try {
+    const result = await getColors(url, { fallback: paletteFor(id).accent, cache: true, key: id, quality: 'low' });
+    const accent =
+      result.platform === 'android'
+        ? result.dominant || result.vibrant || result.average
+        : result.platform === 'ios'
+          ? result.background || result.primary
+          : result.platform === 'web'
+            ? result.dominant
+            : undefined;
+    if (!accent) return null;
+    const palette = { accent, deep: darken(accent, 0.12) };
+    extractedColors.set(id, palette);
+    return palette;
+  } catch {
+    return null;
+  }
+}
 
 type ApiPlaylist = {
   id: string;
@@ -160,15 +153,14 @@ export async function loadPlaylists() {
       if (p.imageUrl) {
         const url = p.imageUrl.startsWith('http') ? p.imageUrl : `${API_BASE}${p.imageUrl}`;
         imageUrlById.set(p.id, url);
-        // Real-cover accent extraction - see extractAccent() above for why it's commented out.
-        // void extractAccent(p.id, url).then((palette) => {
-        //   if (!palette) return;
-        //   const s = seriesById.get(p.id);
-        //   if (s) {
-        //     seriesById.set(p.id, { ...s, accent: palette.accent, deep: palette.deep });
-        //     bump();
-        //   }
-        // });
+        void extractAccent(p.id, url).then((palette) => {
+          if (!palette) return;
+          const s = seriesById.get(p.id);
+          if (s) {
+            seriesById.set(p.id, { ...s, accent: palette.accent, deep: palette.deep });
+            bump();
+          }
+        });
       }
     }
   } finally {

@@ -15,6 +15,8 @@ import { Toast } from '@/components/Toast';
 import { Welcome } from '@/components/welcome/Welcome';
 import { isLoggedIn } from '@/lib/api';
 import { loadPlaylists } from '@/lib/catalog';
+import { initNotifications } from '@/lib/notifications';
+import { registerPush } from '@/lib/push';
 import { openSheet, toast, useData, useLoaded, waitingTotal } from '@/lib/store';
 import { colors } from '@/theme';
 
@@ -44,10 +46,12 @@ export default function RootLayout() {
   // calling anything that needs it.
   useEffect(() => {
     if (session !== 'account') return;
+    void initNotifications();
     isLoggedIn().then((real) => {
       if (!real) return;
       loadPlaylists().catch((err) => toast(err?.message || 'Could not load series from server'));
       useData.getState().syncCoins().catch((err) => toast(err?.message || 'Could not sync coins'));
+      void registerPush();
     });
   }, [session]);
 
@@ -92,6 +96,9 @@ export default function RootLayout() {
       const after = useData.getState();
       if (waitingTotal(after.waiting) > 0) return; // still pending
       if (after.coins > coinsBefore) {
+        // The backend's push (see lib/push.ts) already covers the "coins
+        // added" notification, including while the app is backgrounded/closed -
+        // this sheet is just the in-app feedback for whoever's looking right now.
         openSheet({ type: 'approved', before: coinsBefore, added: after.coins - coinsBefore });
       } else {
         toast('Your coin request was not approved. Please contact support.');

@@ -10,6 +10,7 @@ import { episodePrice, episodeSeconds, episodeTitle, getSeries, isAdvance, relea
 import { isRealSeries } from '@/lib/catalog';
 import { ease, once, riseIn } from '@/lib/motion';
 import { openCoins, openSeries } from '@/lib/nav';
+import { notifyLocal } from '@/lib/notifications';
 import { pause, play, usePlayback } from '@/lib/player';
 import { closePlayer, closeSheet, openPlayer, openSheet, toast, unlockPrice, useData, useUi, waitingTotal, type Unlock } from '@/lib/store';
 import { vibrateFail, vibrateSuccess } from '@/lib/vibrate';
@@ -50,6 +51,7 @@ export async function buyNow(want: Unlock) {
   }
   vibrateSuccess();
   if (usePlayback.getState().playing) pause();
+  if (want.full) notifyLocal('Thank you for your purchase', `You now own all of ${getSeries(want.id).name}`);
   openSheet({ type: 'won', want, before });
 }
 

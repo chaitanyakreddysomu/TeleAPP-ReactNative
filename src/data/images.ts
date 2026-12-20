@@ -1,3 +1,5 @@
+import { Asset } from 'expo-asset';
+
 import { realImageUrl } from '@/lib/catalog';
 
 /** Pictures for each series. Add one line per series in every group. */
@@ -43,6 +45,12 @@ export const titles: Record<string, number> = {
  * series/[id].tsx and Hero.tsx).
  */
 export const getCover = (id: string): number | { uri: string } | undefined => covers[id] ?? (realImageUrl(id) ? { uri: realImageUrl(id) } : undefined);
+/** A plain URI for the cover - what the lock-screen/notification media session needs, instead of the require() number getCover() returns for bundled sample art. */
+export const coverArtworkUri = (id: string): string | undefined => {
+  const cover = getCover(id);
+  if (!cover) return undefined;
+  return typeof cover === 'number' ? Asset.fromModule(cover).uri : cover.uri;
+};
 export const getArt = (id: string): number | { uri: string } | undefined => art[id] ?? (realImageUrl(id) ? { uri: realImageUrl(id) } : undefined);
 export const getTitle = (id: string): number | undefined => titles[id];
 

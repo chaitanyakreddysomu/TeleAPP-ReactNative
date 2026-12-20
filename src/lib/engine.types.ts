@@ -1,5 +1,5 @@
 /** What the app needs from a sound player. */
-export type Track = { source: string | number; title: string; artist: string };
+export type Track = { source: string | number; title: string; artist: string; artwork?: string };
 
 export type EngineEvents = {
   /** The file is loaded. Length in seconds. */

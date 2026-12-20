@@ -49,6 +49,12 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      # Firebase's config file isn't committed (it's per-project, not a
+      # secret exactly, but still best kept out of the repo) - it's stored
+      # as a base64 repo secret and written out just for this build.
+      - name: Write google-services.json
+        run: echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 -d > google-services.json
+
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install
         env:

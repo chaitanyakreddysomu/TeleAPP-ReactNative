@@ -41,8 +41,8 @@ export const engine: Engine = {
   listen: (e) => {
     events = e;
   },
-  load: ({ source, title, artist }) => {
-    const metadata = { title, artist };
+  load: ({ source, title, artist, artwork }) => {
+    const metadata = { title, artist, artwork };
     get().replace(typeof source === 'number' ? { assetId: source, metadata } : { uri: source, metadata });
   },
   play: () => get().play(),
