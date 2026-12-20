@@ -11,7 +11,7 @@ import { openEpisode, usePlayback } from '@/lib/player';
 import { isOpen, useData } from '@/lib/store';
 import { colors } from '@/theme';
 
-import { Solid } from './Icon';
+import { Icon, Solid } from './Icon';
 import { T, Tap } from './kit';
 
 /** Locked covers look grey and dim. */
@@ -86,7 +86,7 @@ export function EpisodeRow({ s, n, note, right, rise: order, onOpen }: Props) {
         right
       ) : open ? (
         <Tap style={r.side} accessibilityLabel="Play" onPress={play}>
-          <Solid name="play" size={26} color={now ? s.accent : colors.ink} />
+          <Icon name="playCircle" size={32} color={now ? s.accent : colors.ink} />
         </Tap>
       ) : (
         <Tap style={r.price} onPress={play} accessibilityLabel={`${episodePrice(s, n)} coins`}>

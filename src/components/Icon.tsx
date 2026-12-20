@@ -33,6 +33,7 @@ const line = {
   back10: <><Path d="M5.200 8.500A8.300 8.300 0 1 1 3.700 13" /><Path d="M4.500 4v4.800h4.800" /></>,
   forward10: <><Path d="M18.800 8.500a8.300 8.300 0 1 0 1.500 4.500" /><Path d="M19.500 4v4.800h-4.800" /></>,
   coin: <><Circle cx={12} cy={12} r={9} /><Circle cx={12} cy={12} r={5.6} /></>,
+  playCircle: <><Circle cx={12} cy={12} r={9.3} /><Path d="M10 8.300c0-.7.800-1.1 1.4-.7l5.3 3.7c.5.4.5 1 0 1.4l-5.3 3.7c-.600.4-1.4 0-1.4-.7z" /></>,
 } satisfies Record<string, ReactElement>;
 
 /* Filled icons */
