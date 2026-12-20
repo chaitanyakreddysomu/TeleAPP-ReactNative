@@ -9,6 +9,8 @@ import androidx.annotation.OptIn
 import androidx.core.content.IntentCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceBitmapLoader
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
@@ -40,6 +42,9 @@ class PlaybackService : MediaSessionService() {
       .setId("episodes")
       .setCallback(Commands())
       .setMediaButtonPreferences(BUTTONS)
+      // Without this, artwork only loads from local files - a real episode's cover is a
+      // remote https:// URL, so the lock screen/notification would show no art at all.
+      .setBitmapLoader(CacheBitmapLoader(DataSourceBitmapLoader(this)))
       .apply { openApp()?.let { setSessionActivity(it) } }
       .build()
   }

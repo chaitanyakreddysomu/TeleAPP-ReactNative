@@ -9,6 +9,7 @@ import { logOut } from '@/lib/auth';
 import { openCoins, openLinked, openRefer } from '@/lib/nav';
 import { closeMini } from '@/lib/player';
 import { openSheet, toast, useData, useUi } from '@/lib/store';
+import { checkForUpdate, currentVersion } from '@/lib/update';
 import { colors } from '@/theme';
 
 function openLogin() {
@@ -60,6 +61,7 @@ export default function Profile() {
           chevron={false}
           onPress={() => (downloads ? openSheet({ type: 'clear' }) : toast('No downloads to clear'))}
         />
+        <Item icon="repeat" title="Check for updates" text={`Version ${currentVersion()}`} chevron={false} onPress={() => void checkForUpdate()} />
         {guest ? null : (
           <Item icon="user" title="Log out" text="Sign back in any time with Telegram" chevron={false} onPress={() => void logOutOfAccount()} />
         )}
