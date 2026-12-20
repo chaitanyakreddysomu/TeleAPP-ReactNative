@@ -28,7 +28,6 @@ const line = {
   moon: <Path d="M20 14.500A8.200 8.200 0 1 1 10 4a6.600 6.600 0 0 0 10 10.500z" />,
   list: <Path d="M8.500 6.500H20M8.500 12H20M8.500 17.500H20M4 6.500h.01M4 12h.01M4 17.500h.01" />,
   coin: <><Circle cx={12} cy={12} r={9} /><Circle cx={12} cy={12} r={5.6} /></>,
-  playCircle: <><Circle cx={12} cy={12} r={9.3} /><Path d="M10 8.300c0-.7.800-1.1 1.4-.7l5.3 3.7c.5.4.5 1 0 1.4l-5.3 3.7c-.600.4-1.4 0-1.4-.7z" /></>,
 } satisfies Record<string, ReactElement>;
 
 /* Filled icons */

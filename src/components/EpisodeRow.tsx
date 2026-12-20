@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { Pause, Play } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { type CSSAnimationKeyframes } from 'react-native-reanimated';
@@ -11,7 +12,7 @@ import { openEpisode, usePlayback } from '@/lib/player';
 import { isOpen, useData } from '@/lib/store';
 import { colors } from '@/theme';
 
-import { Icon, Solid } from './Icon';
+import { Solid } from './Icon';
 import { T, Tap } from './kit';
 
 /** Locked covers look grey and dim. */
@@ -50,6 +51,7 @@ export function EpisodeRow({ s, n, note, right, rise: order, onOpen }: Props) {
   const open = useData((d) => isOpen(d, s.id, n));
   const done = useData((d) => d.progress.find((x) => x.id === s.id && x.n === n)?.p ?? 0);
   const now = usePlayback((p) => p.now?.id === s.id && p.now.n === n);
+  const playing = usePlayback((p) => p.playing);
   const play = () => {
     onOpen?.();
     openEpisode(s.id, n);
@@ -85,8 +87,12 @@ export function EpisodeRow({ s, n, note, right, rise: order, onOpen }: Props) {
       {right !== undefined ? (
         right
       ) : open ? (
-        <Tap style={r.side} accessibilityLabel="Play" onPress={play}>
-          <Icon name="playCircle" size={32} color={now ? s.accent : colors.ink} />
+        <Tap style={r.side} accessibilityLabel={now && playing ? 'Pause' : 'Play'} onPress={play}>
+          {now && playing ? (
+            <Pause size={26} color={s.accent} fill={s.accent} />
+          ) : (
+            <Play size={26} color={now ? s.accent : colors.ink} fill={now ? s.accent : colors.ink} />
+          )}
         </Tap>
       ) : (
         <Tap style={r.price} onPress={play} accessibilityLabel={`${episodePrice(s, n)} coins`}>
