@@ -1,12 +1,13 @@
 import { EpisodeRow } from '@/components/EpisodeRow';
 import { Icon } from '@/components/Icon';
 import { BackButton, Btn, Empty, H1, Page, Tap } from '@/components/kit';
-import { episodeSeconds, episodeTitle, getSeries } from '@/data/series';
+import { episodeSeconds, episodeTitle, useGetSeries } from '@/data/series';
 import { goHome } from '@/lib/nav';
 import { openSheet, splitKey, toast, useData } from '@/lib/store';
 import { colors } from '@/theme';
 
 export default function Downloads() {
+  const getSeries = useGetSeries();
   const downloads = useData((d) => d.downloads);
   const remove = (id: string, n: number) => {
     useData.getState().toggleDownload(id, n);

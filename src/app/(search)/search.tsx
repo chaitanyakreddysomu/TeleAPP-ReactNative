@@ -5,8 +5,7 @@ import { StyleSheet, TextInput, useWindowDimensions, View, type TextInputInstanc
 import { Icon } from '@/components/Icon';
 import { Chip, Empty, Grid, H1, HRow, Page, T, Tap } from '@/components/kit';
 import { covers } from '@/data/images';
-import { getAllSeries } from '@/data/series';
-import { useCatalog } from '@/lib/catalog';
+import { useAllSeries } from '@/lib/catalog';
 import { colors, noOutline } from '@/theme';
 
 const GENRE_TILES = [
@@ -24,10 +23,10 @@ export default function Search() {
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInputInstance>(null);
   const tile = Math.floor((Math.min(useWindowDimensions().width, 560) - 52) / 2);
-  useCatalog((c) => c.version); // re-render once real series load
+  const all = useAllSeries();
 
   const q = text.trim().toLowerCase();
-  const found = q ? getAllSeries().filter((s) => [s.telugu, s.name, s.genre, s.narrator].join(' ').toLowerCase().includes(q)) : [];
+  const found = q ? all.filter((s) => [s.telugu, s.name, s.genre, s.narrator].join(' ').toLowerCase().includes(q)) : [];
   const clear = () => {
     setText('');
     input.current?.focus();

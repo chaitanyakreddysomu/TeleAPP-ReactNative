@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { config } from '@/config';
 import { getCover } from '@/data/images';
-import { getSeries, lastEpisode } from '@/data/series';
+import { useGetSeries, useSeries, lastEpisode } from '@/data/series';
 import { api } from '@/lib/api';
 import { setRepeat, setSleep, setSpeed, usePlayback, type Repeat } from '@/lib/player';
 import { closeSheet, isOpen, previewCount, toast, useData } from '@/lib/store';
@@ -83,6 +83,7 @@ export function RepeatSheet() {
 }
 
 export function EpisodesSheet() {
+  const getSeries = useGetSeries();
   const now = usePlayback((p) => p.now);
   const owned = useData(useShallow((d) => ({ full: d.full, episodes: d.episodes })));
   if (!now) return null;
@@ -159,7 +160,7 @@ export function LinkSheet({ what }: { what: 'phone' | 'google' }) {
 }
 
 export function AboutSheet({ id }: { id: string }) {
-  const s = getSeries(id);
+  const s = useSeries(id);
   return (
     <View style={{ paddingTop: 26, paddingHorizontal: 22 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>

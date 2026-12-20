@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { HeaderLogo } from '@/components/HeaderLogo';
@@ -9,8 +9,8 @@ import { Solid } from '@/components/Icon';
 import { Card, HRow, Section, T, Tap } from '@/components/kit';
 import { config } from '@/config';
 import { getCover, ranks } from '@/data/images';
-import { episodeSeconds, getAllSeries, getLists, getSeries } from '@/data/series';
-import { loadEpisodes, useCatalog } from '@/lib/catalog';
+import { episodeSeconds, getLists, useGetSeries, type ListKey } from '@/data/series';
+import { useAllSeries, useCatalog } from '@/lib/catalog';
 import { openCoins, openLibrary, openList, openSeries } from '@/lib/nav';
 import { openEpisode } from '@/lib/player';
 import { useData, waitingTotal } from '@/lib/store';
@@ -20,14 +20,10 @@ export default function Home() {
   const { top, scrollBottom } = useSpace();
   const focused = useIsFocused();
   const [atTop, setAtTop] = useState(true);
-  const version = useCatalog((c) => c.version); // re-render once real series load
-  const LISTS = getLists();
-  // The "Advance episodes" row needs each series' own episode list (that's
-  // the only place the advance flag lives) - load them all once the real
-  // series list lands, instead of only ever loading one on its own page visit.
-  useEffect(() => {
-    getAllSeries().forEach((s) => void loadEpisodes(s.id).catch(() => {}));
-  }, [version]);
+  const all = useAllSeries();
+  const loading = useCatalog((c) => c.loadingPlaylists);
+  const checked = useCatalog((c) => c.episodesChecked);
+  const lists = getLists(all);
 
   return (
     <ScrollView
@@ -40,9 +36,9 @@ export default function Home() {
       <Hero active={focused && atTop} />
       <Header top={top} />
       <ContinueListening />
-      <Section title={LISTS.top.title} onMore={() => openList('top')}>
+      <Section title={lists.top.title} onMore={() => openList('top')}>
         <HRow>
-          {LISTS.top.items.map((s, i) => (
+          {lists.top.items.map((s, i) => (
             <Tap key={s.id} onPress={() => openSeries(s.id)} accessibilityLabel={`${i + 1}. ${s.name}`} style={{ width: 196, height: 138, paddingLeft: 58 }}>
               <Image source={ranks[i]} style={h.rank} />
               <Image source={getCover(s.id)} style={{ width: 138, height: 138, borderRadius: 14 }} />
@@ -50,27 +46,31 @@ export default function Home() {
           ))}
         </HRow>
       </Section>
-      {(['new', 'advance', 'paid', 'done'] as const).map((key) => (
-        <Section key={key} title={LISTS[key].title} onMore={() => openList(key)}>
-          <HRow>
-            {LISTS[key].items.map((s) => (
-              <Card key={s.id} s={s} />
-            ))}
-          </HRow>
-        </Section>
-      ))}
-      <Section title={LISTS.all.title} onMore={() => openList('all')}>
-        {getAllSeries().length === 0 ? (
-          <T c={colors.mute} style={{ paddingHorizontal: 20 }}>No series yet - check back soon.</T>
-        ) : (
-          <HRow>
-            {getAllSeries().map((s) => (
-              <Card key={s.id} s={s} />
-            ))}
-          </HRow>
-        )}
-      </Section>
+      <SeriesRow list="new" lists={lists} />
+      <SeriesRow list="advance" lists={lists} empty={checked ? 'No advance episodes right now.' : 'Loading…'} />
+      <SeriesRow list="paid" lists={lists} />
+      <SeriesRow list="done" lists={lists} />
+      <SeriesRow list="all" lists={lists} empty={loading ? 'Loading…' : 'No series yet - check back soon.'} />
     </ScrollView>
+  );
+}
+
+/** One row of covers. Without any series it shows the `empty` text, or nothing at all. */
+function SeriesRow({ list, lists, empty }: { list: ListKey; lists: ReturnType<typeof getLists>; empty?: string }) {
+  const { title, items } = lists[list];
+  if (!items.length && !empty) return null;
+  return (
+    <Section title={title} onMore={() => openList(list)}>
+      {items.length ? (
+        <HRow>
+          {items.map((s) => (
+            <Card key={s.id} s={s} />
+          ))}
+        </HRow>
+      ) : (
+        <T c={colors.mute} style={{ paddingHorizontal: 20 }}>{empty}</T>
+      )}
+    </Section>
   );
 }
 
@@ -94,6 +94,7 @@ function Header({ top }: { top: number }) {
 }
 
 function ContinueListening() {
+  const getSeries = useGetSeries();
   const progress = useData((d) => d.progress);
   if (!progress.length) return null;
   return (

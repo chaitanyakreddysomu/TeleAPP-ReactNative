@@ -7,7 +7,7 @@ import Animated, { useAnimatedStyle, type CSSAnimationKeyframes } from 'react-na
 import Svg, { Path } from 'react-native-svg';
 
 import { getCover } from '@/data/images';
-import { episodeTitle, getSeries, isAdvance } from '@/data/series';
+import { episodeTitle, isAdvance, useGetSeries } from '@/data/series';
 import { ease, once } from '@/lib/motion';
 import { clock, seekTo, skipEpisode, togglePlay, usePlayback } from '@/lib/player';
 import { closePlayer, openSheet, toast, useData, useUi } from '@/lib/store';
@@ -57,6 +57,7 @@ function Panel({ id, n }: Episode) {
 }
 
 function Content({ id, n }: { id: string; n: number }) {
+  const getSeries = useGetSeries();
   const s = getSeries(id);
   const { top, dockBottom } = useSpace();
   const { width, height } = useWindowDimensions();

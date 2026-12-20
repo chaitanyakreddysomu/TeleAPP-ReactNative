@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { Genre, Series } from '@/data/series';
 
 import { API_BASE, api, streamUrl as apiStreamUrl } from './api';
+import { coverTheme, NOT_FOUND } from './coverColor';
 
 /**
  * Real data from the shared backend (same one the Telegram Mini App version
@@ -57,31 +58,16 @@ function safeGenre(g: string | null | undefined, id: string): Genre {
   return (GENRES as string[]).includes(g || '') ? (g as Genre) : GENRES[hash(id) % GENRES.length];
 }
 
-function darken(hex: string, factor: number) {
-  const n = parseInt(hex.replace('#', ''), 16);
-  const c = (shift: number) => Math.round(((n >> shift) & 255) * factor).toString(16).padStart(2, '0');
-  return `#${c(16)}${c(8)}${c(0)}`;
-}
+const coverThemes = new Map<string, { accent: string; deep: string }>();
 
-const extractedColors = new Map<string, { accent: string; deep: string }>();
-
-/** Pulls the real cover's dominant colour so a series' theme actually matches its artwork, instead of the hash-picked placeholder. Needs react-native-image-colors (native module) - only runs in a real build, not plain Expo Go. */
-async function extractAccent(id: string, url: string) {
-  if (extractedColors.has(id)) return extractedColors.get(id)!;
+/** Reads a series' colours from its own cover. Needs a native module, so it only runs in a real build, not in Expo Go. */
+async function themeFromCover(url: string) {
+  const known = coverThemes.get(url);
+  if (known) return known;
   try {
-    const result = await getColors(url, { fallback: paletteFor(id).accent, cache: true, key: id, quality: 'low' });
-    const accent =
-      result.platform === 'android'
-        ? result.dominant || result.vibrant || result.average
-        : result.platform === 'ios'
-          ? result.background || result.primary
-          : result.platform === 'web'
-            ? result.dominant
-            : undefined;
-    if (!accent) return null;
-    const palette = { accent, deep: darken(accent, 0.12) };
-    extractedColors.set(id, palette);
-    return palette;
+    const theme = coverTheme(await getColors(url, { fallback: NOT_FOUND, cache: true, key: url, quality: 'low' }));
+    if (theme) coverThemes.set(url, theme);
+    return theme;
   } catch {
     return null;
   }
@@ -116,9 +102,21 @@ const gateById = new Map<string, SeriesGate>();
 const loadedEpisodeIds = new Set<string>();
 const loadingEpisodes = new Map<string, Promise<void>>();
 
-type CatalogState = { version: number; loadingPlaylists: boolean };
-export const useCatalog = create<CatalogState>(() => ({ version: 0, loadingPlaylists: false }));
-const bump = () => useCatalog.setState((s) => ({ version: s.version + 1 }));
+type CatalogState = {
+  /** A new list with every change, so screens that use it are drawn again. */
+  all: Series[];
+  loadingPlaylists: boolean;
+  /** True once every series was asked for its episodes. Before that, "no advance episodes" is not certain. */
+  episodesChecked: boolean;
+};
+export const useCatalog = create<CatalogState>(() => ({ all: [], loadingPlaylists: false, episodesChecked: false }));
+const bump = () => useCatalog.setState({ all: [...seriesById.values()] });
+/**
+ * All series from the server. Screens must use this (or useGetSeries in data/series.ts) instead of
+ * allRealSeries(): the React Compiler keeps the first result of a plain function call, so a screen
+ * drawn before the series arrived would stay empty.
+ */
+export const useAllSeries = () => useCatalog((c) => c.all);
 
 function adaptPlaylist(p: ApiPlaylist): Series {
   const { accent, deep } = paletteFor(p.id);
@@ -153,11 +151,11 @@ export async function loadPlaylists() {
       if (p.imageUrl) {
         const url = p.imageUrl.startsWith('http') ? p.imageUrl : `${API_BASE}${p.imageUrl}`;
         imageUrlById.set(p.id, url);
-        void extractAccent(p.id, url).then((palette) => {
-          if (!palette) return;
+        void themeFromCover(url).then((theme) => {
+          if (!theme) return;
           const s = seriesById.get(p.id);
           if (s) {
-            seriesById.set(p.id, { ...s, accent: palette.accent, deep: palette.deep });
+            seriesById.set(p.id, { ...s, ...theme });
             bump();
           }
         });
@@ -167,6 +165,20 @@ export async function loadPlaylists() {
     useCatalog.setState({ loadingPlaylists: false });
     bump();
   }
+  void loadAllEpisodes();
+}
+
+/** The advance mark lives on the episodes, so Home needs the episodes of every series. A few at a time, to go easy on the server. */
+async function loadAllEpisodes() {
+  const ids = [...seriesById.keys()];
+  const worker = async () => {
+    for (let id = ids.shift(); id; id = ids.shift()) {
+      const next = id;
+      await loadEpisodes(next).catch(() => loadEpisodes(next)).catch(() => {});
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  useCatalog.setState({ episodesChecked: true });
 }
 
 function episodeDisplayTitle(e: RealEpisode) {
@@ -175,9 +187,8 @@ function episodeDisplayTitle(e: RealEpisode) {
 
 export function loadEpisodes(seriesId: string, force = false): Promise<void> {
   if (!force && loadedEpisodeIds.has(seriesId)) return Promise.resolve();
-  // Home eagerly loads every series' episodes at once (to know which have
-  // advance ones) - without this, a second call for the same series while
-  // the first is still in flight would fire a duplicate request.
+  // loadAllEpisodes and a series page can ask for the same series at the same
+  // time - this makes the second one wait for the first instead of asking again.
   const existing = loadingEpisodes.get(seriesId);
   if (!force && existing) return existing;
   const task = (async () => {
@@ -207,10 +218,19 @@ export function loadEpisodes(seriesId: string, force = false): Promise<void> {
   return task;
 }
 
+/** Right after buying a whole series: it has no price any more, so screens stop asking to unlock it. */
+export function markBought(id: string) {
+  const s = seriesById.get(id);
+  if (s) seriesById.set(id, { ...s, fullPrice: undefined });
+  bump();
+}
+
 export const isRealSeries = (id: string) => seriesById.has(id);
 export const realSeries = (id: string) => seriesById.get(id);
 export const allRealSeries = () => [...seriesById.values()];
 export const realEpisodes = (id: string) => episodesById.get(id);
+/** `advanced` is only sent while the episode is still locked for this user. `is_paid` also covers bought ones and the admin. */
+export const isAdvanceEpisode = (e: RealEpisode) => !!(e.advanced || e.is_paid);
 export const realSeriesGate = (id: string) => gateById.get(id) ?? null;
 export const realImageUrl = (id: string) => imageUrlById.get(id);
 export { episodeDisplayTitle };

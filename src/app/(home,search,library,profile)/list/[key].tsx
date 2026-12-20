@@ -2,13 +2,13 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { BackButton, Grid, H1, Page, T } from '@/components/kit';
 import { getLists, type ListKey } from '@/data/series';
-import { useCatalog } from '@/lib/catalog';
+import { useAllSeries } from '@/lib/catalog';
 import { colors } from '@/theme';
 
 export default function SeeAll() {
   const { key } = useLocalSearchParams<{ key: ListKey }>();
-  useCatalog((c) => c.version); // re-render once real series load
-  const lists = getLists();
+  const all = useAllSeries();
+  const lists = getLists(all);
   const list = lists[key] ?? lists.all;
   return (
     <Page>

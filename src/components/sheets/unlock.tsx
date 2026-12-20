@@ -6,7 +6,7 @@ import Animated, { type CSSAnimationKeyframes } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { getCover } from '@/data/images';
-import { episodePrice, episodeSeconds, episodeTitle, getSeries, isAdvance, releaseDay } from '@/data/series';
+import { episodePrice, episodeSeconds, episodeTitle, getSeries, isAdvance, releaseDay, useSeries } from '@/data/series';
 import { isRealSeries } from '@/lib/catalog';
 import { ease, once, riseIn } from '@/lib/motion';
 import { openCoins, openSeries } from '@/lib/nav';
@@ -23,7 +23,7 @@ import { Burst, CloseX, Glow } from './parts';
 
 /** Shown instead of UnlockSheet when the player runs out of free episodes to auto-play - same upsell card as the episode list's PaidCard, as a popup. */
 export function FreeWallSheet({ id }: { id: string }) {
-  const s = getSeries(id);
+  const s = useSeries(id);
   return (
     <View style={{ paddingTop: 38, paddingHorizontal: 22 }}>
       <Glow color={s.accent} />
@@ -59,7 +59,7 @@ export function UnlockSheet({ want }: { want: Unlock }) {
   const [full, setFull] = useState(want.full);
   const coins = useData((d) => d.coins);
   const waiting = useData((d) => waitingTotal(d.waiting));
-  const s = getSeries(want.id);
+  const s = useSeries(want.id);
   const choice: Unlock = { ...want, full };
   const price = unlockPrice(choice);
   const missing = price - coins - waiting;
@@ -156,9 +156,9 @@ const ring: CSSAnimationKeyframes = {
 };
 
 export function WonSheet({ want, before }: { want: Unlock; before: number }) {
-  const s = getSeries(want.id);
+  const s = useSeries(want.id);
   const path = usePathname();
-  const left = useCountdown(before, before - unlockPrice(want));
+  const left = useCountdown(before, useData((d) => d.coins));
 
   const listen = () => {
     closeSheet();

@@ -7,7 +7,7 @@ import { config } from '@/config';
 import { episodePrice, getSeries } from '@/data/series';
 
 import { api } from './api';
-import { isRealSeries, loadEpisodes, realEpisodes, realSeriesGate } from './catalog';
+import { isRealSeries, loadEpisodes, markBought, realEpisodes, realSeriesGate } from './catalog';
 import { clearDownloadsCache } from './downloads';
 
 export type Progress = { id: string; n: number; p: number };
@@ -132,6 +132,7 @@ export const useData = create<Data & Actions>()(
               ? await api('/api/unlock-series', { method: 'POST', body: JSON.stringify({ playlistId: u.id }) })
               : await api('/api/unlock-episode', { method: 'POST', body: JSON.stringify({ episodeId: realEpisodes(u.id)?.[u.n - 1]?.id }) });
             set({ coins: res.coins });
+            if (u.full) markBought(u.id);
             await loadEpisodes(u.id, true); // refresh locked flags for this series
             return true;
           } catch {

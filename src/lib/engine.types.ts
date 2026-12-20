@@ -8,6 +8,8 @@ export type EngineEvents = {
   onEnd: () => void;
   /** Sound started or stopped without the app asking: a call, another app, a notification button. */
   onPlayingChange: (playing: boolean) => void;
+  /** Next (1) or previous (-1) was pressed in the notification, on headphones or in the car. */
+  onSkipEpisode: (by: 1 | -1) => void;
 };
 
 export type Engine = {
@@ -17,4 +19,6 @@ export type Engine = {
   pause: () => void;
   seek: (seconds: number) => void;
   setSpeed: (speed: number) => void;
+  /** Stops the sound and removes the notification. */
+  stop: () => void;
 };

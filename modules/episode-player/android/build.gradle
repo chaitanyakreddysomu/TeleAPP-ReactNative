@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.telugupodcast.player'
+version = '1.0.0'
+
+android {
+  namespace "com.telugupodcast.player"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Keep this the same as in node_modules/expo-audio/android/build.gradle.
+  def media3Version = "1.9.1"
+  implementation "androidx.core:core-ktx:1.17.0"
+  implementation "androidx.media3:media3-session:${media3Version}"
+  implementation "androidx.media3:media3-exoplayer:${media3Version}"
+}

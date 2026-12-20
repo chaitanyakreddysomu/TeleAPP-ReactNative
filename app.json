@@ -42,13 +42,6 @@
       ],
       "expo-asset",
       [
-        "expo-video",
-        {
-          "supportsBackgroundPlayback": true,
-          "supportsPictureInPicture": false
-        }
-      ],
-      [
         "expo-audio",
         {
           "microphonePermission": false,

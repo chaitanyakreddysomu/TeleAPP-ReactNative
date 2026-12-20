@@ -11,8 +11,8 @@ import { Btn, Chip, Grid, Heart, HRow, Round, T, Tap } from '@/components/kit';
 import { PaidCard } from '@/components/PaidCard';
 import { config } from '@/config';
 import { getArt, getCover, getTitle } from '@/data/images';
-import { advanceEpisodeNumbers, getAllSeries, getSeries, hasAdvanceEpisodes, type Series } from '@/data/series';
-import { isRealSeries, loadEpisodes, useCatalog } from '@/lib/catalog';
+import { advanceEpisodeNumbers, hasAdvanceEpisodes, useSeries, type Series } from '@/data/series';
+import { isRealSeries, loadEpisodes, useAllSeries } from '@/lib/catalog';
 import { goBack } from '@/lib/nav';
 import { resumeSeries } from '@/lib/player';
 import { openSheet, previewCount, toast, useData, useUi } from '@/lib/store';
@@ -26,11 +26,10 @@ const TABS_HEIGHT = 46;
 
 export default function SeriesPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  useCatalog((c) => c.version); // re-render once loadEpisodes below lands
+  const s = useSeries(id); // drawn again once loadEpisodes below lands
   useEffect(() => {
-    if (isRealSeries(id)) void loadEpisodes(id);
+    if (isRealSeries(id)) void loadEpisodes(id).catch(() => toast('Could not load the episodes. Check your connection.'));
   }, [id]);
-  const s = getSeries(id);
   const { top, scrollBottom, barHeight } = useSpace();
   const { height } = useWindowDimensions();
   const still = useReducedMotion();
@@ -259,7 +258,7 @@ function About({ s }: { s: Series }) {
 
 function Similar({ s }: { s: Series }) {
   const same = (x: Series) => Number(x.genre === s.genre);
-  const items = getAllSeries()
+  const items = useAllSeries()
     .filter((x) => x.id !== s.id)
     .sort((a, b) => same(b) - same(a));
   return <Grid items={items.slice(0, 4)} />;

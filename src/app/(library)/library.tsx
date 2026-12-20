@@ -6,8 +6,8 @@ import { Icon } from '@/components/Icon';
 import { Empty, Grid, Page, Round, T, Tap } from '@/components/kit';
 import { SlidePill } from '@/components/SlidePill';
 import { getCover } from '@/data/images';
-import { episodeTitle, getAllSeries, getSeries } from '@/data/series';
-import { realEpisodes, useCatalog } from '@/lib/catalog';
+import { episodeTitle, useGetSeries } from '@/data/series';
+import { realEpisodes, useAllSeries } from '@/lib/catalog';
 import { openDownloads, openSeries } from '@/lib/nav';
 import { splitKey, useData, useUi, type LibraryTab } from '@/lib/store';
 import { colors } from '@/theme';
@@ -53,7 +53,8 @@ export default function Library() {
 function Purchased() {
   const full = useData((d) => d.full);
   const episodes = useData((d) => d.episodes);
-  useCatalog((c) => c.version); // re-render as each series' real purchase state loads
+  const all = useAllSeries();
+  const getSeries = useGetSeries();
   const single: Record<string, number> = {};
   for (const k of Object.keys(episodes)) {
     const { id } = splitKey(k);
@@ -63,7 +64,7 @@ function Purchased() {
   // is the source of truth for those - see buy() in lib/store.ts), so their
   // purchases have to be read from each series' own loaded episode list instead.
   const realRows: { id: string; note: string }[] = [];
-  for (const s of getAllSeries()) {
+  for (const s of all) {
     if (s.isPaid && !s.fullPrice) {
       realRows.push({ id: s.id, note: `Full series · ${s.episodes} episodes` });
       continue;
@@ -90,12 +91,14 @@ function Purchased() {
 }
 
 function Favourites() {
+  const getSeries = useGetSeries();
   const saved = useData((d) => d.saved);
   if (!saved.length) return <Empty title="No favourites yet" text="Tap the heart on a series to keep it here." />;
   return <Grid items={saved.map(getSeries)} />;
 }
 
 function History() {
+  const getSeries = useGetSeries();
   const progress = useData((d) => d.progress);
   return progress.map(({ id, n, p }) => (
     <EpisodeRow key={id} s={getSeries(id)} n={n} right={null} note={`${episodeTitle(getSeries(id), n)} · ${Math.round(p * 100)}% played`} />

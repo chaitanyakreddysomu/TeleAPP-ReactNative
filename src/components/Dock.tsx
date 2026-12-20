@@ -8,7 +8,7 @@ import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withSp
 import Svg, { Circle } from 'react-native-svg';
 
 import { getCover } from '@/data/images';
-import { episodeTitle, getSeries } from '@/data/series';
+import { episodeTitle, useSeries } from '@/data/series';
 import { isRealSeries } from '@/lib/catalog';
 import { once, riseIn } from '@/lib/motion';
 import { closeMini, skipSeconds, togglePlay, usePlayback } from '@/lib/player';
@@ -78,7 +78,7 @@ function MiniPlayer() {
 
 /** Swipe it to the left or to the right to stop and close it. */
 function MiniBar({ id, n }: { id: string; n: number }) {
-  const s = getSeries(id);
+  const s = useSeries(id);
   const { width } = useWindowDimensions();
   const x = useSharedValue(0);
   const swipe = usePanGesture({

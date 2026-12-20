@@ -1,5 +1,5 @@
 import { config } from '@/config';
-import { allRealSeries, episodeDisplayTitle, isRealSeries, realEpisodes, realSeries } from '@/lib/catalog';
+import { allRealSeries, episodeDisplayTitle, isAdvanceEpisode, isRealSeries, realEpisodes, realSeries, useAllSeries } from '@/lib/catalog';
 
 export type Genre = 'Fantasy' | 'Drama' | 'Romance' | 'System' | 'Horror' | 'Thriller';
 
@@ -51,18 +51,19 @@ const TOP = ['naga', 'level', 'agni', 'rani', 'harbour', 'kala', 'monsoon', 'sit
 // sample lookup below it - see lib/catalog.ts.
 export const getSeries = (id: string) => realSeries(id) ?? SERIES.find((s) => s.id === id) ?? SERIES[0];
 
+/** getSeries for screens: draws them again when the series arrive or change. */
+export function useGetSeries() {
+  const all = useAllSeries();
+  return (id: string) => all.find((s) => s.id === id) ?? SERIES.find((s) => s.id === id) ?? SERIES[0];
+}
+export const useSeries = (id: string) => useGetSeries()(id);
+
 /** Real series loaded from the backend. Sample series are excluded from every list/search/home grid - getSeries() still falls back to them for direct lookups (Hero, onboarding) that reference a fixed sample id. */
 export const getAllSeries = () => allRealSeries();
 
 export type ListKey = 'top' | 'new' | 'advance' | 'paid' | 'done' | 'all';
-/**
- * A function, not a static constant like the original sample-only version,
- * so it can include real series once they've loaded (see
- * lib/catalog.ts's loadPlaylists/useCatalog - callers that need this to
- * update when that happens should subscribe to useCatalog's version field).
- */
-export function getLists(): Record<ListKey, { title: string; items: Series[] }> {
-  const all = getAllSeries();
+/** The rows of Home and their "See all" pages. Screens pass in useAllSeries(). */
+export function getLists(all: Series[]): Record<ListKey, { title: string; items: Series[] }> {
   return {
     top: { title: 'Most played this week', items: [...all].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 9) },
     new: { title: 'New episodes daily', items: all.filter((s) => s.newDaily) },
@@ -102,13 +103,13 @@ export const episodeSeconds = (s: Series, n: number) => {
 export const lastEpisode = (s: Series) => (isRealSeries(s.id) ? s.episodes : s.episodes + (s.completed ? 0 : config.advanceEpisodes));
 export const isAdvance = (s: Series, n: number) => {
   const real = realEpisodes(s.id)?.[n - 1];
-  if (real) return !!real.advanced;
+  if (real) return isAdvanceEpisode(real);
   return n > s.episodes;
 };
 // A real series' total already includes its advance episodes, so `lastEpisode(s)
 // > s.episodes` (the sample-data check) can never be true for one - whether it
 // has any advance episodes has to come from the loaded episodes' own flag instead.
-export const hasAdvanceEpisodes = (s: Series) => (isRealSeries(s.id) ? !!realEpisodes(s.id)?.some((e) => e.advanced) : lastEpisode(s) > s.episodes);
+export const hasAdvanceEpisodes = (s: Series) => (isRealSeries(s.id) ? !!realEpisodes(s.id)?.some(isAdvanceEpisode) : lastEpisode(s) > s.episodes);
 /**
  * Episode numbers to show on the "Advance episodes" tab. Sample series append
  * them after the normal run (episodes s.episodes+1..lastEpisode(s)) - a real
@@ -118,7 +119,7 @@ export const hasAdvanceEpisodes = (s: Series) => (isRealSeries(s.id) ? !!realEpi
 export const advanceEpisodeNumbers = (s: Series): number[] => {
   if (isRealSeries(s.id)) {
     const eps = realEpisodes(s.id) ?? [];
-    return eps.flatMap((e, i) => (e.advanced ? [i + 1] : []));
+    return eps.flatMap((e, i) => (isAdvanceEpisode(e) ? [i + 1] : []));
   }
   const last = lastEpisode(s);
   return Array.from({ length: Math.max(0, last - s.episodes) }, (_, i) => s.episodes + 1 + i);

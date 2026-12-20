@@ -5,8 +5,8 @@ import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { getArt } from '@/data/images';
-import { FEATURED, getAllSeries, getSeries } from '@/data/series';
-import { useCatalog } from '@/lib/catalog';
+import { FEATURED, getAllSeries, useGetSeries, useSeries, type Series } from '@/data/series';
+import { useAllSeries } from '@/lib/catalog';
 import { openSeries } from '@/lib/nav';
 import { resumeSeries } from '@/lib/player';
 import { toast, useData, useUi } from '@/lib/store';
@@ -19,8 +19,7 @@ const HERO_HEIGHT = 556;
 const show = (i: number, length: number) => useUi.setState({ featured: (i + length) % length });
 
 /** Real series once loaded, otherwise the sample FEATURED picks - never both at once. */
-function featuredIds() {
-  const real = getAllSeries();
+function featuredIds(real: Series[]) {
   return real.length ? real.slice(0, 5).map((s) => s.id) : FEATURED;
 }
 
@@ -29,14 +28,14 @@ const createSwipe = () =>
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
     onPanResponderTerminationRequest: () => false,
     onPanResponderRelease: (_, g) => {
-      if (Math.abs(g.dx) > 40) show(useUi.getState().featured + (g.dx < 0 ? 1 : -1), featuredIds().length);
+      if (Math.abs(g.dx) > 40) show(useUi.getState().featured + (g.dx < 0 ? 1 : -1), featuredIds(getAllSeries()).length);
     },
   });
 
 export function Hero({ active }: { active: boolean }) {
   const { top } = useSpace();
-  useCatalog((c) => c.version); // re-render once real series load
-  const featured = featuredIds();
+  const getSeries = useGetSeries();
+  const featured = featuredIds(useAllSeries());
   const index = useUi((u) => u.featured) % featured.length;
   const ready = useUi((u) => u.splash === 'off');
   const still = useReducedMotion();
@@ -80,7 +79,7 @@ export function Hero({ active }: { active: boolean }) {
 }
 
 function Slide({ id, on, artTop }: { id: string; on: boolean; artTop: number }) {
-  const tint = mix(getSeries(id).accent, colors.bg, 26);
+  const tint = mix(useSeries(id).accent, colors.bg, 26);
   // Colour of the background where the picture starts, so its top edge disappears.
   const edge = mix(tint, colors.bg, 100 - (artTop / (HERO_HEIGHT * 0.6)) * 100);
   return (

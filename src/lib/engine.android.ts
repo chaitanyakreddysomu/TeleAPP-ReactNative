@@ -1,56 +1,53 @@
-import { isRunningInExpoGo } from 'expo';
-import { createVideoPlayer, type VideoPlayer } from 'expo-video';
+import { NativeModule, requireNativeModule } from 'expo';
+import { Image } from 'react-native';
 
 import type { Engine, EngineEvents } from './engine.types';
 
 /*
- * Android sound player. expo-video also plays audio files. It is used here because
- * expo-audio limits Android to 2x speed, and this app offers 3x and 4x.
+ * Android sound player. The player itself, its notification and its lock screen buttons
+ * are our own small native module: modules/episode-player. It allows every speed
+ * (expo-audio stops at 2x) and our own order of buttons (expo-video has fixed ones).
+ * Native code needs a new build of the app. It does not run in Expo Go.
  */
 
-/** Expo Go has no background service, so the notification player only works in the installed app. */
-const inBackground = !isRunningInExpoGo();
-
-let player: VideoPlayer | null = null;
-let events: EngineEvents | null = null;
-
-function get() {
-  if (player) return player;
-  const p = createVideoPlayer(null);
-  p.timeUpdateEventInterval = 0.25;
-  p.preservesPitch = true;
-  p.audioMixingMode = 'doNotMix';
-  if (inBackground) {
-    p.staysActiveInBackground = true;
-    p.showNowPlayingNotification = true;
-  }
-  p.addListener('sourceLoad', ({ duration }) => events?.onReady(duration));
-  p.addListener('timeUpdate', ({ currentTime }) => events?.onTime(currentTime, p.duration));
-  p.addListener('playToEnd', () => events?.onEnd());
-  p.addListener('playingChange', ({ isPlaying }) => {
-    // Loading also stops the sound for a moment, so look again shortly after.
-    setTimeout(() => {
-      if (p.status === 'readyToPlay' && p.playing === isPlaying) events?.onPlayingChange(isPlaying);
-    }, 400);
-  });
-  player = p;
-  return p;
+type Tagged = { id: number };
+type Events = {
+  onReady: (e: Tagged & { duration: number }) => void;
+  onTime: (e: Tagged & { time: number; duration: number }) => void;
+  onEnd: (e: Tagged) => void;
+  onPlaying: (e: Tagged & { playing: boolean }) => void;
+  onSkipEpisode: (e: { by: 1 | -1 }) => void;
+};
+declare class EpisodePlayer extends NativeModule<Events> {
+  load(id: number, uri: string, title: string, artist: string, artwork: string | null): Promise<void>;
+  play(): Promise<void>;
+  pause(): Promise<void>;
+  seek(seconds: number): Promise<void>;
+  setSpeed(speed: number): Promise<void>;
+  stop(): Promise<void>;
 }
 
+const player = requireNativeModule<EpisodePlayer>('EpisodePlayer');
+
+/** Number of the episode that is loaded now. Late events of the one before it are ignored. */
+let current = 0;
+
 export const engine: Engine = {
-  listen: (e) => {
-    events = e;
+  listen: (events: EngineEvents) => {
+    player.addListener('onReady', (e) => e.id === current && events.onReady(e.duration));
+    player.addListener('onTime', (e) => e.id === current && events.onTime(e.time, e.duration));
+    player.addListener('onEnd', (e) => e.id === current && events.onEnd());
+    player.addListener('onPlaying', (e) => e.id === current && events.onPlayingChange(e.playing));
+    player.addListener('onSkipEpisode', (e) => events.onSkipEpisode(e.by));
   },
   load: ({ source, title, artist, artwork }) => {
-    const metadata = { title, artist, artwork };
-    get().replace(typeof source === 'number' ? { assetId: source, metadata } : { uri: source, metadata });
+    current += 1;
+    const uri = typeof source === 'number' ? (Image.resolveAssetSource(source)?.uri ?? '') : source;
+    void player.load(current, uri, title, artist, artwork ?? null);
   },
-  play: () => get().play(),
-  pause: () => get().pause(),
-  seek: (seconds) => {
-    get().currentTime = seconds;
-  },
-  setSpeed: (speed) => {
-    get().playbackRate = speed;
-  },
+  play: () => void player.play(),
+  pause: () => void player.pause(),
+  seek: (seconds) => void player.seek(seconds),
+  setSpeed: (speed) => void player.setSpeed(speed),
+  stop: () => void player.stop(),
 };

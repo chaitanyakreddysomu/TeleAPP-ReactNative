@@ -3,10 +3,11 @@ import { create } from 'zustand';
 import { coverArtworkUri } from '@/data/images';
 import { episodeSeconds, episodeTitle, getSeries, lastEpisode } from '@/data/series';
 
-import { isRealSeries, realEpisodes, realStreamUrl, trackView } from './catalog';
+import { isRealSeries, loadEpisodes, realEpisodes, realStreamUrl, trackView } from './catalog';
 import { cacheAhead } from './downloads';
 import { engine } from './engine';
-import { isOpen, openPlayer, openSheet, useData } from './store';
+import { initNotifications } from './notifications';
+import { isOpen, openPlayer, openSheet, toast, useData } from './store';
 
 /** Plays for every episode until you add real audio links in data/series.ts. */
 const SAMPLE = require('@/assets/audio/sample.mp3') as number;
@@ -39,8 +40,11 @@ function saveProgress() {
 }
 
 engine.listen({
-  onReady: (duration) => {
-    if (!usePlayback.getState().now || !(duration > 0)) return;
+  onReady: (found) => {
+    const state = usePlayback.getState();
+    if (!state.now) return;
+    // Some files do not tell their length. Then the one from the episode list is used.
+    const duration = found > 0 ? found : state.duration;
     const time = (startAt ?? 0) * duration;
     startAt = null;
     if (time > 0.5) engine.seek(time);
@@ -69,6 +73,7 @@ engine.listen({
     const state = usePlayback.getState();
     if (state.now && state.playing !== playing && Date.now() - lastTap > 1500) usePlayback.setState({ playing });
   },
+  onSkipEpisode: (by) => skipEpisode(by),
 });
 
 export function play(id: string, n: number, from?: number) {
@@ -84,6 +89,9 @@ export function play(id: string, n: number, from?: number) {
   saveProgress();
   const realEpisode = isRealSeries(id) ? realEpisodes(id)?.[n - 1] : undefined;
   const source = realEpisode ? realStreamUrl(realEpisode.id) : (s.audio?.(n) ?? SAMPLE);
+  // Android 13+ hides the playback notification (though not the lock screen widget) without this -
+  // asked here too, not just after login, since a sample episode can play before that.
+  void initNotifications();
   engine.load({ source, title: `Ep ${n} · ${episodeTitle(s, n)}`, artist: s.narrator ? `${s.name} · ${s.narrator}` : s.name, artwork: coverArtworkUri(id) });
   engine.setSpeed(usePlayback.getState().speed);
   engine.play();
@@ -140,6 +148,7 @@ export function setSpeed(speed: number) {
 export function closeMini() {
   pause();
   setSleep(0);
+  engine.stop();
   usePlayback.setState({ now: null, time: 0 });
 }
 export const setRepeat = (repeat: Repeat) => usePlayback.setState({ repeat });
@@ -152,6 +161,14 @@ export function setSleep(minutes: number) {
 export function openEpisode(id: string, n: number) {
   const { now } = usePlayback.getState();
   if (now?.id === id && now.n === n) return openPlayer();
+  // Tapped before the episodes of this series arrived: get them first, then try again.
+  if (isRealSeries(id) && !realEpisodes(id)) {
+    loadEpisodes(id).then(
+      () => openEpisode(id, n),
+      () => toast('Could not load this episode. Check your connection.'),
+    );
+    return;
+  }
   if (!isOpen(useData.getState(), id, n)) return openSheet({ type: 'unlock', want: { id, n, full: false } });
   play(id, n);
   openPlayer();
