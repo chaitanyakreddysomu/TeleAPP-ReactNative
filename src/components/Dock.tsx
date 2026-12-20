@@ -11,7 +11,7 @@ import { getCover } from '@/data/images';
 import { episodeTitle, useSeries } from '@/data/series';
 import { isRealSeries } from '@/lib/catalog';
 import { once, riseIn } from '@/lib/motion';
-import { closeMini, skipSeconds, togglePlay, usePlayback } from '@/lib/player';
+import { closeMini, skipEpisode, skipSeconds, togglePlay, usePlayback } from '@/lib/player';
 import { openPlayer } from '@/lib/store';
 import { endSwipe, startSwipe } from '@/lib/swipe';
 import { alpha, colors, mix, useSpace } from '@/theme';
@@ -129,9 +129,9 @@ function MiniBar({ id, n }: { id: string; n: number }) {
               <T s={13} lh={1.25} one c="#ffffffb5">{s.name}</T>
             </View>
           </Tap>
-          <SkipButton by={-10} />
+          <EpisodeButton by={-1} />
           <PlayRing accent={s.accent} />
-          <SkipButton by={10} />
+          <EpisodeButton by={1} />
         </Animated.View>
       </Animated.View>
     </GestureDetector>
@@ -157,6 +157,15 @@ export function SkipButton({ by, big }: { by: 10 | -10; big?: boolean }) {
   return (
     <Tap onPress={() => skipSeconds(by)} accessibilityLabel={by > 0 ? 'Forward 10 seconds' : 'Back 10 seconds'} style={big ? d.skipBig : d.skip}>
       <T w={750} s={big ? 17 : 14.5} lh={1.2}>{by > 0 ? '+10' : '-10'}</T>
+    </Tap>
+  );
+}
+
+/** Previous or next episode, for the mini player. */
+function EpisodeButton({ by }: { by: 1 | -1 }) {
+  return (
+    <Tap onPress={() => skipEpisode(by)} accessibilityLabel={by > 0 ? 'Next episode' : 'Previous episode'} style={d.skip}>
+      <Solid name={by > 0 ? 'nextTrack' : 'prevTrack'} size={22} />
     </Tap>
   );
 }

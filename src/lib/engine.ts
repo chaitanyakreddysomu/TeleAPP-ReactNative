@@ -39,4 +39,5 @@ export const engine: Engine = {
   seek: (seconds) => void get().seekTo(seconds),
   setSpeed: (speed) => get().setPlaybackRate(speed),
   stop: () => get().pause(),
+  setButtonState: () => {},
 };

@@ -39,6 +39,21 @@ object Playback {
   /** Sends an event to the app code. */
   var emit: ((String, Map<String, Any?>) -> Unit)? = null
 
+  /** Current state of the notification's repeat and favorite buttons - the app pushes these, so the icon shown always matches the real state. 0 = off, 1 = track, 2 = list. */
+  var repeatMode = 0
+    private set
+  var favorite = false
+    private set
+
+  /** PlaybackService sets this, so a state change from the app can redraw the notification's buttons right away. */
+  var onButtonStateChanged: (() -> Unit)? = null
+
+  fun setButtonState(repeatMode: Int, favorite: Boolean) {
+    this.repeatMode = repeatMode
+    this.favorite = favorite
+    onButtonStateChanged?.invoke()
+  }
+
   private var player: ExoPlayer? = null
   private var connection: ListenableFuture<MediaController>? = null
 

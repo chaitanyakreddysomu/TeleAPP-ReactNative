@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { isValidElement, type ReactNode } from 'react';
 import { View } from 'react-native';
+
+import { RefreshCw } from 'lucide-react-native';
 
 import { Icon, type LineIcon } from '@/components/Icon';
 import { Btn, Page, T, Tap } from '@/components/kit';
@@ -63,7 +65,7 @@ export default function Profile() {
           chevron={false}
           onPress={() => (downloads ? openSheet({ type: 'clear' }) : toast('No downloads to clear'))}
         />
-        <Item icon="repeat" title="Check for updates" text={`Version ${currentVersion()}`} chevron={false} onPress={() => void checkForUpdate()} />
+        <Item icon={<RefreshCw size={22} color="#d5d8de" />} title="Check for updates" text={`Version ${currentVersion()}`} chevron={false} onPress={() => void checkForUpdate()} />
         {guest ? null : (
           <Item icon="user" title="Log out" text="Sign back in any time with Telegram" chevron={false} onPress={() => void logOutOfAccount()} />
         )}
@@ -79,11 +81,11 @@ export default function Profile() {
   );
 }
 
-type ItemProps = { icon: LineIcon; title: string; text: string; onPress: () => void; first?: boolean; chevron?: boolean; children?: ReactNode };
+type ItemProps = { icon: LineIcon | ReactNode; title: string; text: string; onPress: () => void; first?: boolean; chevron?: boolean; children?: ReactNode };
 function Item({ icon, title, text, onPress, first, chevron = true, children }: ItemProps) {
   return (
     <PanelRow first={first} onPress={onPress} label={`${title}. ${text}`}>
-      <Icon name={icon} color="#d5d8de" />
+      {isValidElement(icon) ? icon : <Icon name={icon as LineIcon} color="#d5d8de" />}
       <View style={{ flex: 1 }}>
         <T w={600} s={16.5} lh={1.25}>{title}</T>
         <T s={14} c={colors.mute}>{text}</T>

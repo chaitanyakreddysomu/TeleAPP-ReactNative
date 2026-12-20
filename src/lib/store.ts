@@ -282,7 +282,8 @@ export type SheetState =
   | { type: 'episodes' }
   | { type: 'clear' }
   | { type: 'link'; what: 'phone' | 'google' }
-  | { type: 'about'; id: string };
+  | { type: 'about'; id: string }
+  | { type: 'update'; version: string; url: string };
 
 type Ui = {
   sheet: SheetState | null;

@@ -47,5 +47,9 @@ class EpisodePlayerModule : Module() {
     AsyncFunction("stop") {
       Playback.stop()
     }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("setButtonState") { repeatMode: Int, favorite: Boolean ->
+      Playback.setButtonState(repeatMode, favorite)
+    }.runOnQueue(Queues.MAIN)
   }
 }

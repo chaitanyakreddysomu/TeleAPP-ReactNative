@@ -25,4 +25,6 @@ export type Engine = {
   setSpeed: (speed: number) => void;
   /** Stops the sound and removes the notification. */
   stop: () => void;
+  /** So the notification/lock screen's repeat and favorite icons match the app's real state. */
+  setButtonState: (repeatMode: 0 | 1 | 2, favorite: boolean) => void;
 };

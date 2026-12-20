@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
+import { Play } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Share, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
@@ -120,7 +121,7 @@ export default function SeriesPage() {
               <Btn
                 label={resume ? `Resume Ep ${resume}` : 'Play Ep 1'}
                 bg={s.accent}
-                icon={<Icon name="playCircle" size={21} color={colors.dark} />}
+                icon={<Play size={19} color={colors.dark} fill={colors.dark} />}
                 onPress={() => resumeSeries(s.id)}
                 style={{ flex: 1 }}
               />
@@ -203,10 +204,10 @@ function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
   const full = useData((d) => (isRealSeries(s.id) ? false : !!d.full[s.id]));
   const preview = useData((d) => previewCount(d, s.id));
   const [page, setPage] = useState<number | 'advance'>(0);
-  // Paid, not-yet-unlocked series: page chips stay visible (so the series'
-  // shape is still obvious) but can't be tapped, since there's nothing to
-  // page through until it's bought - advance episodes are sold separately
-  // per episode, though, so that chip stays live even while locked.
+  // Paid, not-yet-unlocked series: page chips past the first stay visible (so
+  // the series' shape is still obvious) but can't be tapped, since there's
+  // nothing to page through until it's bought - the first page (the free
+  // preview) and advance episodes are still browsable while locked, though.
   const locked = !!s.fullPrice && !full;
   const hasAdvance = hasAdvanceEpisodes(s);
   const advance = page === 'advance';
@@ -226,7 +227,7 @@ function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
       <HRow gap={8} style={{ marginBottom: 8 }}>
         {hasAdvance ? <Chip label="Advance episodes" icon="clock" on={advance} onPress={() => setPage('advance')} /> : null}
         {range(0, Math.ceil(s.episodes / PER_PAGE) - 1).map((i) => (
-          <Chip key={i} label={`${i * PER_PAGE + 1}–${Math.min(s.episodes, (i + 1) * PER_PAGE)}`} on={!advance && i === page} onPress={() => setPage(i)} disabled={locked} />
+          <Chip key={i} label={`${i * PER_PAGE + 1}–${Math.min(s.episodes, (i + 1) * PER_PAGE)}`} on={!advance && i === page} onPress={() => setPage(i)} disabled={locked && i !== 0} />
         ))}
       </HRow>
       {advance ? <T c={colors.mute} style={{ marginHorizontal: 20, marginVertical: 6 }}>Listen before everyone else. One comes out each day.</T> : null}

@@ -1,5 +1,7 @@
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
+import { Repeat as RepeatIcon, Repeat1 } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -13,7 +15,7 @@ import { closeSheet, isOpen, previewCount, toast, useData } from '@/lib/store';
 import { colors } from '@/theme';
 
 import { EpisodeRow } from '../EpisodeRow';
-import { Icon, type LineIcon } from '../Icon';
+import { Icon } from '../Icon';
 import { Btn, T, Tap } from '../kit';
 import { PaidCard } from '../PaidCard';
 
@@ -24,7 +26,7 @@ const Head = ({ title, text }: { title: string; text: string }) => (
   </>
 );
 
-type OptionsProps<V> = { title: string; text: string; items: { value: V; label: string; icon?: LineIcon }[]; current: V; onPick: (value: V) => void };
+type OptionsProps<V> = { title: string; text: string; items: { value: V; label: string; icon?: (color: string) => ReactNode }[]; current: V; onPick: (value: V) => void };
 /** A short list where one line is selected. */
 function Options<V extends string | number>({ title, text, items, current, onPick }: OptionsProps<V>) {
   return (
@@ -35,7 +37,7 @@ function Options<V extends string | number>({ title, text, items, current, onPic
         return (
           <Tap key={value} shrink={1} onPress={() => onPick(value)} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on }} style={b.option}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              {icon ? <Icon name={icon} color={on ? colors.brand : '#d5d8de'} /> : null}
+              {icon ? icon(on ? colors.brand : '#d5d8de') : null}
               <T w={550} s={17} c={on ? colors.brand : colors.ink}>{label}</T>
             </View>
             {on ? <Icon name="check" color={colors.brand} /> : null}
@@ -68,10 +70,10 @@ export function SpeedSheet() {
   return <Options title="Speed" text="How fast the episode plays" items={SPEEDS} current={current} onPick={pick} />;
 }
 
-const REPEAT: { value: Repeat; label: string; icon: LineIcon; toast: string }[] = [
-  { value: 'off', label: 'Repeat off', icon: 'repeatOff', toast: 'Repeat is off' },
-  { value: 'track', label: 'Repeat track', icon: 'repeatOne', toast: 'Repeating this episode' },
-  { value: 'list', label: 'Repeat list', icon: 'repeat', toast: 'Repeating your episodes' },
+const REPEAT: { value: Repeat; label: string; icon: (color: string) => ReactNode; toast: string }[] = [
+  { value: 'off', label: 'Repeat off', icon: (c) => <Icon name="repeatOff" color={c} />, toast: 'Repeat is off' },
+  { value: 'track', label: 'Repeat track', icon: (c) => <Repeat1 size={22} color={c} />, toast: 'Repeating this episode' },
+  { value: 'list', label: 'Repeat list', icon: (c) => <RepeatIcon size={22} color={c} />, toast: 'Repeating your episodes' },
 ];
 export function RepeatSheet() {
   const current = usePlayback((p) => p.repeat);
@@ -168,9 +170,11 @@ export function AboutSheet({ id }: { id: string }) {
     <View style={{ paddingTop: 26, paddingHorizontal: 22 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Image source={getCover(s.id)} style={{ width: 58, height: 58, borderRadius: 13 }} />
-        <T w={700} s={22} lh={1.2} style={{ flex: 1 }}>{s.name}</T>
+        <View style={{ flex: 1 }}>
+          <T w={700} s={22} lh={1.2}>{s.name}</T>
+          <T s={14.5} lh={1.4} c={colors.mute} style={{ marginTop: 4 }}>{`${s.episodes} episodes`}</T>
+        </View>
       </View>
-      <T s={14.5} lh={1.4} c={colors.mute} style={{ marginTop: 10 }}>{`${s.episodes} episodes`}</T>
       <T s={15.5} lh={1.45} c="#d3d6dc" style={{ marginTop: 16, marginBottom: 10 }}>{s.about}</T>
     </View>
   );

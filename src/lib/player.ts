@@ -81,6 +81,20 @@ engine.listen({
   },
 });
 
+const REPEAT_CODE: Record<Repeat, 0 | 1 | 2> = { off: 0, track: 1, list: 2 };
+/** Keeps the notification/lock screen's repeat and favorite icons matching the real state. */
+function syncButtonState() {
+  const { now, repeat } = usePlayback.getState();
+  if (!now) return;
+  engine.setButtonState(REPEAT_CODE[repeat], useData.getState().saved.includes(now.id));
+}
+usePlayback.subscribe((state, prev) => {
+  if (state.repeat !== prev.repeat || state.now?.id !== prev.now?.id) syncButtonState();
+});
+useData.subscribe((state, prev) => {
+  if (state.saved !== prev.saved) syncButtonState();
+});
+
 export function play(id: string, n: number, from?: number) {
   const s = getSeries(id);
   const saved = useData.getState().progress.find((x) => x.id === id && x.n === n);

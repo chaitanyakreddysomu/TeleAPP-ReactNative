@@ -41,12 +41,15 @@ class PlaybackService : MediaSessionService() {
     session = MediaSession.Builder(this, Playback.player(this))
       .setId("episodes")
       .setCallback(Commands())
-      .setMediaButtonPreferences(BUTTONS)
+      .setMediaButtonPreferences(buttons())
       // Without this, artwork only loads from local files - a real episode's cover is a
       // remote https:// URL, so the lock screen/notification would show no art at all.
       .setBitmapLoader(CacheBitmapLoader(DataSourceBitmapLoader(this)))
       .apply { openApp()?.let { setSessionActivity(it) } }
       .build()
+    // The repeat/favorite icons only know the real state once the app pushes it - this
+    // redraws them right away whenever it does, instead of waiting for the next tap.
+    Playback.onButtonStateChanged = { session?.setMediaButtonPreferences(buttons()) }
   }
 
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -58,6 +61,7 @@ class PlaybackService : MediaSessionService() {
   }
 
   override fun onDestroy() {
+    Playback.onButtonStateChanged = null
     session?.release()
     session = null
     super.onDestroy()
@@ -76,13 +80,22 @@ class PlaybackService : MediaSessionService() {
     /**
      * Android 13 and newer draw the panel themselves and place buttons by slot: "back" is just left
      * of play, "forward" just right of it, and the overflow ones go to the far left and the far right.
+     * Rebuilt (not cached) so the repeat/favorite icons always match Playback's current state.
      */
-    val BUTTONS: ImmutableList<CommandButton> = ImmutableList.of(
-      button(CommandButton.ICON_REPEAT_ALL, "Repeat", REPEAT_TOGGLE, CommandButton.SLOT_OVERFLOW),
-      button(CommandButton.ICON_PREVIOUS, "Previous episode", PREVIOUS, CommandButton.SLOT_BACK),
-      button(CommandButton.ICON_NEXT, "Next episode", NEXT, CommandButton.SLOT_FORWARD),
-      button(CommandButton.ICON_HEART_UNFILLED, "Favorite", FAVORITE, CommandButton.SLOT_OVERFLOW)
-    )
+    fun buttons(): ImmutableList<CommandButton> {
+      val repeatIcon = when (Playback.repeatMode) {
+        1 -> CommandButton.ICON_REPEAT_ONE
+        2 -> CommandButton.ICON_REPEAT_ALL
+        else -> CommandButton.ICON_REPEAT_OFF
+      }
+      val favoriteIcon = if (Playback.favorite) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED
+      return ImmutableList.of(
+        button(repeatIcon, "Repeat", REPEAT_TOGGLE, CommandButton.SLOT_OVERFLOW),
+        button(CommandButton.ICON_PREVIOUS, "Previous episode", PREVIOUS, CommandButton.SLOT_BACK),
+        button(CommandButton.ICON_NEXT, "Next episode", NEXT, CommandButton.SLOT_FORWARD),
+        button(favoriteIcon, "Favorite", FAVORITE, CommandButton.SLOT_OVERFLOW)
+      )
+    }
   }
 }
 
@@ -99,7 +112,7 @@ private class EpisodeNotification(context: Context) : DefaultMediaNotificationPr
       .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
       .setDisplayName(if (showPauseButton) "Pause" else "Play")
       .build()
-    val (repeat, previous, next, favorite) = PlaybackService.BUTTONS
+    val (repeat, previous, next, favorite) = PlaybackService.buttons()
     return ImmutableList.of(repeat, previous, playPause, next, favorite)
   }
 }

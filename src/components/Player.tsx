@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Repeat as RepeatIcon, Repeat1 } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -15,7 +16,7 @@ import { isSwiping, useSlideUpPanel } from '@/lib/swipe';
 import { colors, mix, useSpace } from '@/theme';
 
 import { SkipButton } from './Dock';
-import { Icon, Solid, type LineIcon } from './Icon';
+import { Icon, Solid } from './Icon';
 import { Heart, Round, T, Tap } from './kit';
 
 /** Full screen player. It slides up over everything. Swipe down to close it. */
@@ -129,9 +130,14 @@ function Content({ id, n }: { id: string; n: number }) {
             <T w={700} s={17} lh={1.3} c={speed === 1 ? colors.ink : s.accent}>{`${speed}x`}</T>
             <T s={13} lh={1.15} c={speed === 1 ? '#ffffffcf' : s.accent}>Speed</T>
           </Tap>
-          <Extra icon="moon" label={sleep ? `${sleep} min` : 'Sleep'} color={sleep ? s.accent : undefined} onPress={() => openSheet({ type: 'sleep' })} />
-          <Extra icon={repeat === 'track' ? 'repeatOne' : 'repeat'} label={REPEAT_LABEL[repeat]} color={repeat === 'off' ? undefined : s.accent} onPress={() => openSheet({ type: 'repeat' })} />
-          <Extra icon="list" label="Episodes" onPress={() => openSheet({ type: 'episodes' })} />
+          <Extra icon={(c) => <Icon name="moon" color={c} />} label={sleep ? `${sleep} min` : 'Sleep'} color={sleep ? s.accent : undefined} onPress={() => openSheet({ type: 'sleep' })} />
+          <Extra
+            icon={(c) => (repeat === 'track' ? <Repeat1 size={22} color={c} /> : <RepeatIcon size={22} color={c} />)}
+            label={REPEAT_LABEL[repeat]}
+            color={repeat === 'off' ? undefined : s.accent}
+            onPress={() => openSheet({ type: 'repeat' })}
+          />
+          <Extra icon={(c) => <Icon name="list" color={c} />} label="Episodes" onPress={() => openSheet({ type: 'episodes' })} />
         </View>
       </View>
     </View>
@@ -171,10 +177,10 @@ const move = (from: number, to: number, opacityFrom: number, opacityTo: number):
   to: { opacity: opacityTo, transform: [{ translateX: to }, { scale: to ? 0.86 : 1 }] },
 });
 
-function Extra({ icon, label, color, onPress }: { icon: LineIcon; label: string; color?: string; onPress: () => void }) {
+function Extra({ icon, label, color, onPress }: { icon: (color: string) => ReactNode; label: string; color?: string; onPress: () => void }) {
   return (
     <Tap style={p.extra} onPress={onPress} accessibilityLabel={label}>
-      <Icon name={icon} color={color ?? '#ffffffcf'} />
+      {icon(color ?? '#ffffffcf')}
       <T s={13} lh={1.15} c={color ?? '#ffffffcf'}>{label}</T>
     </Tap>
   );

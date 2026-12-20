@@ -27,6 +27,7 @@ declare class EpisodePlayer extends NativeModule<Events> {
   seek(seconds: number): Promise<void>;
   setSpeed(speed: number): Promise<void>;
   stop(): Promise<void>;
+  setButtonState(repeatMode: number, favorite: boolean): Promise<void>;
 }
 
 const player = requireNativeModule<EpisodePlayer>('EpisodePlayer');
@@ -54,4 +55,5 @@ export const engine: Engine = {
   seek: (seconds) => void player.seek(seconds),
   setSpeed: (speed) => void player.setSpeed(speed),
   stop: () => void player.stop(),
+  setButtonState: (repeatMode, favorite) => void player.setButtonState(repeatMode, favorite),
 };

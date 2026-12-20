@@ -1,17 +1,18 @@
 import Constants from 'expo-constants';
-import { Linking } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as IntentLauncher from 'expo-intent-launcher';
 
-import { toast } from './store';
+import { openSheet, toast } from './store';
 
 /*
  * The app isn't on the Play Store, so "update" means: compare the installed
- * version against the latest GitHub release, and if newer, open its APK so
- * Android's own downloader/installer takes over.
+ * version against the latest GitHub release, and if newer, open a sheet to
+ * download its APK (with progress) and hand it to Android's own installer.
  */
 
 const REPO = 'chaitanyakreddysomu/TeleAPP-ReactNative';
 
-type Release = { tag_name: string; html_url: string; assets?: { name: string; browser_download_url: string }[] };
+type Release = { tag_name: string; assets?: { name: string; browser_download_url: string }[] };
 
 const parseVersion = (v: string) => v.replace(/^v/, '').split('.').map((n) => Number(n) || 0);
 
@@ -39,9 +40,36 @@ export async function checkForUpdate() {
       return;
     }
     const apk = release.assets?.find((a) => a.name.endsWith('.apk'));
-    toast(`Update v${latest.join('.')} available - downloading…`);
-    await Linking.openURL(apk?.browser_download_url ?? release.html_url);
+    if (!apk) {
+      toast('Update found, but no installable file was attached to it');
+      return;
+    }
+    openSheet({ type: 'update', version: `v${latest.join('.')}`, url: apk.browser_download_url });
   } catch {
     toast('Could not check for updates - try again later');
   }
+}
+
+/** Downloads the APK into the app's cache, reporting progress from 0 to 1. */
+export async function downloadApk(url: string, onProgress: (fraction: number) => void) {
+  if (!FileSystem.cacheDirectory) throw new Error('No cache directory available');
+  const fileUri = `${FileSystem.cacheDirectory}update.apk`;
+  const task = FileSystem.createDownloadResumable(url, fileUri, {}, ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
+    if (totalBytesExpectedToWrite > 0) onProgress(totalBytesWritten / totalBytesExpectedToWrite);
+  });
+  const result = await task.downloadAsync();
+  if (!result) throw new Error('Download did not complete');
+  return result.uri;
+}
+
+/** Hands the downloaded APK to Android's package installer. */
+export async function installApk(fileUri: string) {
+  const contentUri = await FileSystem.getContentUriAsync(fileUri);
+  // expo-intent-launcher's ActivityAction enum only covers Settings screens, not
+  // generic intents - startActivityAsync also takes a plain action string though.
+  await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
+    data: contentUri,
+    flags: 1, // FLAG_GRANT_READ_URI_PERMISSION - the installer needs this to read our content:// URI.
+    type: 'application/vnd.android.package-archive',
+  });
 }

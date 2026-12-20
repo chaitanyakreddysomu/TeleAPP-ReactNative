@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { CircleCheckBig, Heart as HeartIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 
@@ -49,9 +50,9 @@ export function Round({ icon, children, label, onPress, size = 50, bg = '#ffffff
   );
 }
 
-export function Heart({ id, size = 22 }: { id: string; size?: number }) {
+export function Heart({ id, size = 22, color = colors.ink }: { id: string; size?: number; color?: string }) {
   const on = useData((d) => d.saved.includes(id));
-  return on ? <Solid name="heart" size={size} /> : <Icon name="heart" size={size} />;
+  return <HeartIcon size={size} color={color} fill={on ? color : 'transparent'} strokeWidth={1.9} />;
 }
 
 export function HRow({ children, gap = 14, style }: { children: ReactNode; gap?: number; style?: StyleProp<ViewStyle> }) {
@@ -85,6 +86,11 @@ export function Card({ s, width = 148 }: { s: Series; width?: number }) {
         {s.isPaid || s.fullPrice ? (
           <View style={k.crown}>
             <Solid name="crown" size={14} color={colors.coin} />
+          </View>
+        ) : null}
+        {s.completed ? (
+          <View style={k.done}>
+            <CircleCheckBig size={16} color="#1a6b3c" strokeWidth={2.2} />
           </View>
         ) : null}
       </View>
@@ -164,6 +170,7 @@ const k = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 10, marginBottom: 6 },
   more: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 44, paddingHorizontal: 10 },
   crown: { position: 'absolute', left: 8, top: 8, width: 26, height: 26, borderRadius: 13, backgroundColor: '#000000a8', alignItems: 'center', justifyContent: 'center' },
+  done: { position: 'absolute', right: 8, top: 8, width: 26, height: 26, borderRadius: 13, backgroundColor: '#c3f0d2', alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 22, paddingHorizontal: 20 },
   chip: { flexDirection: 'row', gap: 7, height: 40, paddingHorizontal: 18, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
 });

@@ -9,6 +9,7 @@ import { useSpace } from '@/theme';
 
 import { ApprovedSheet, PaySheet, ReviewSheet } from './coins';
 import { AboutSheet, ClearSheet, EpisodesSheet, LinkSheet, RepeatSheet, SleepSheet, SpeedSheet } from './simple';
+import { UpdateSheet } from './update';
 import { FreeWallSheet, UnlockSheet, WonSheet } from './unlock';
 
 /** Every popup slides up from here, over the player and the bottom bar. */
@@ -101,5 +102,7 @@ function Content({ sheet }: { sheet: SheetState }): ReactNode {
       return <LinkSheet what={sheet.what} />;
     case 'about':
       return <AboutSheet id={sheet.id} />;
+    case 'update':
+      return <UpdateSheet version={sheet.version} url={sheet.url} />;
   }
 }
