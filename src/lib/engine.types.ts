@@ -1,0 +1,20 @@
+/** What the app needs from a sound player. */
+export type Track = { source: string | number; title: string; artist: string };
+
+export type EngineEvents = {
+  /** The file is loaded. Length in seconds. */
+  onReady: (duration: number) => void;
+  onTime: (time: number, duration: number) => void;
+  onEnd: () => void;
+  /** Sound started or stopped without the app asking: a call, another app, a notification button. */
+  onPlayingChange: (playing: boolean) => void;
+};
+
+export type Engine = {
+  listen: (events: EngineEvents) => void;
+  load: (track: Track) => void;
+  play: () => void;
+  pause: () => void;
+  seek: (seconds: number) => void;
+  setSpeed: (speed: number) => void;
+};
