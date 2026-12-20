@@ -30,15 +30,17 @@ export default function Profile() {
   const downloads = useData((d) => d.downloads.length);
   const activity = useData((d) => d.activity);
   const guest = useData((d) => d.session === 'guest');
+  const name = useData((d) => d.profileName) ?? config.user.name;
+  const handle = useData((d) => d.profileHandle) ?? config.user.handle;
   return (
     <Page>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 15, paddingHorizontal: 20, marginBottom: 22 }}>
         <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}>
-          <T w={700} s={30} c="#03141d">{config.user.name[0]}</T>
+          <T w={700} s={30} c="#03141d">{name[0]}</T>
         </View>
         <View style={{ flex: 1 }}>
-          <T w={700} s={23} lh={1.2} one>{config.user.name}</T>
-          <T s={15.5} one c={colors.mute}>{config.user.handle}</T>
+          <T w={700} s={23} lh={1.2} one>{name}</T>
+          <T s={15.5} one c={colors.mute}>{handle}</T>
         </View>
       </View>
       <WalletCard

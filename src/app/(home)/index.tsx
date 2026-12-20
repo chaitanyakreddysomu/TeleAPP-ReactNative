@@ -77,12 +77,13 @@ function SeriesRow({ list, lists, empty }: { list: ListKey; lists: ReturnType<ty
 function Header({ top }: { top: number }) {
   const coins = useData((d) => d.coins);
   const waiting = useData((d) => waitingTotal(d.waiting));
+  const name = useData((d) => d.profileName) ?? config.user.name;
   return (
     <View style={[h.header, { top: top + 8 }]}>
       <HeaderLogo />
       <View style={{ flex: 1 }}>
         <T w={700} s={17} lh={1.18} one>{config.appName}</T>
-        <T s={13} lh={1.25} one c="#ffffffc4">{`Hi, ${config.user.name}`}</T>
+        <T s={13} lh={1.25} one c="#ffffffc4">{`Hi, ${name}`}</T>
       </View>
       <Tap onPress={openCoins} style={h.coins} accessibilityLabel={`${coins} coins`}>
         <Solid name="coin" size={20} color={colors.coin} />

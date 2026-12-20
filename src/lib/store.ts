@@ -41,6 +41,9 @@ type Data = {
   /** The real linked phone/Google identity, once synced from the account (see syncCoins) - null for a guest, or before the first sync. */
   phoneNumber: string | null;
   googleEmail: string | null;
+  /** The real Telegram name/username, once synced from the account (see syncCoins) - null for a guest, or before the first sync. Screens fall back to config.user's sample name/handle until then. */
+  profileName: string | null;
+  profileHandle: string | null;
   /** null until the user logs in. Guest is the test button on the login screen. */
   session: null | 'guest' | 'account';
 };
@@ -74,6 +77,8 @@ const sample: Data = {
   google: false,
   phoneNumber: null,
   googleEmail: null,
+  profileName: null,
+  profileHandle: null,
   session: null,
 };
 
@@ -190,6 +195,8 @@ export const useData = create<Data & Actions>()(
             phoneNumber: whoami.phoneLinked ?? null,
             google: !!whoami.googleLinked,
             googleEmail: whoami.googleLinked?.email ?? null,
+            profileName: [whoami.firstName, whoami.lastName].filter(Boolean).join(' ') || s.profileName,
+            profileHandle: whoami.username ? `@${whoami.username}` : s.profileHandle,
             // Real favourites (see favourite-toggle.js) replace whatever this
             // device had for real series - any sample-series favourite stays,
             // since those never had a server copy to begin with.
