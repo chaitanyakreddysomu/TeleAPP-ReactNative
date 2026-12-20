@@ -23,13 +23,13 @@ import com.google.common.util.concurrent.ListenableFuture
 
 /*
  * The player in the notification panel and on the lock screen, always in this order:
- * previous episode, back 10 seconds, play or pause, forward 10 seconds, next episode.
+ * repeat mode, previous episode, play or pause, next episode, favorite.
  */
 
+private val REPEAT_TOGGLE = SessionCommand("com.telugupodcast.REPEAT_TOGGLE", Bundle.EMPTY)
 private val PREVIOUS = SessionCommand("com.telugupodcast.PREVIOUS", Bundle.EMPTY)
-private val BACK_10 = SessionCommand("com.telugupodcast.BACK_10", Bundle.EMPTY)
-private val FORWARD_10 = SessionCommand("com.telugupodcast.FORWARD_10", Bundle.EMPTY)
 private val NEXT = SessionCommand("com.telugupodcast.NEXT", Bundle.EMPTY)
+private val FAVORITE = SessionCommand("com.telugupodcast.FAVORITE", Bundle.EMPTY)
 
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
@@ -78,10 +78,10 @@ class PlaybackService : MediaSessionService() {
      * of play, "forward" just right of it, and the overflow ones go to the far left and the far right.
      */
     val BUTTONS: ImmutableList<CommandButton> = ImmutableList.of(
-      button(CommandButton.ICON_SKIP_BACK_10, "Back 10 seconds", BACK_10, CommandButton.SLOT_BACK),
-      button(CommandButton.ICON_SKIP_FORWARD_10, "Forward 10 seconds", FORWARD_10, CommandButton.SLOT_FORWARD),
-      button(CommandButton.ICON_PREVIOUS, "Previous episode", PREVIOUS, CommandButton.SLOT_OVERFLOW),
-      button(CommandButton.ICON_NEXT, "Next episode", NEXT, CommandButton.SLOT_OVERFLOW)
+      button(CommandButton.ICON_REPEAT_ALL, "Repeat", REPEAT_TOGGLE, CommandButton.SLOT_OVERFLOW),
+      button(CommandButton.ICON_PREVIOUS, "Previous episode", PREVIOUS, CommandButton.SLOT_BACK),
+      button(CommandButton.ICON_NEXT, "Next episode", NEXT, CommandButton.SLOT_FORWARD),
+      button(CommandButton.ICON_HEART_UNFILLED, "Favorite", FAVORITE, CommandButton.SLOT_OVERFLOW)
     )
   }
 }
@@ -99,8 +99,8 @@ private class EpisodeNotification(context: Context) : DefaultMediaNotificationPr
       .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
       .setDisplayName(if (showPauseButton) "Pause" else "Play")
       .build()
-    val (back, forward, previous, next) = PlaybackService.BUTTONS
-    return ImmutableList.of(previous, back, playPause, forward, next)
+    val (repeat, previous, next, favorite) = PlaybackService.BUTTONS
+    return ImmutableList.of(repeat, previous, playPause, next, favorite)
   }
 }
 
@@ -108,10 +108,10 @@ private class EpisodeNotification(context: Context) : DefaultMediaNotificationPr
 private class Commands : MediaSession.Callback {
   override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
     val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+      .add(REPEAT_TOGGLE)
       .add(PREVIOUS)
-      .add(BACK_10)
-      .add(FORWARD_10)
       .add(NEXT)
+      .add(FAVORITE)
       .build()
     // The player's own seek-back/forward and previous/next track commands would otherwise
     // show up too, in whatever order the OS picks, alongside (and scrambling) our buttons above.
@@ -135,9 +135,9 @@ private class Commands : MediaSession.Callback {
   ): ListenableFuture<SessionResult> {
     when (customCommand.customAction) {
       PREVIOUS.customAction -> Playback.askForEpisode(-1)
-      BACK_10.customAction -> session.player.seekBack()
-      FORWARD_10.customAction -> session.player.seekForward()
       NEXT.customAction -> Playback.askForEpisode(1)
+      REPEAT_TOGGLE.customAction -> Playback.toggleRepeat()
+      FAVORITE.customAction -> Playback.toggleFavorite()
       else -> return super.onCustomCommand(session, controller, customCommand, args)
     }
     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))

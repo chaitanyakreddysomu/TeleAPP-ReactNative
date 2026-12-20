@@ -17,6 +17,8 @@ type Events = {
   onEnd: (e: Tagged) => void;
   onPlaying: (e: Tagged & { playing: boolean }) => void;
   onSkipEpisode: (e: { by: 1 | -1 }) => void;
+  onRepeatToggle: () => void;
+  onFavoriteToggle: () => void;
 };
 declare class EpisodePlayer extends NativeModule<Events> {
   load(id: number, uri: string, title: string, artist: string, artwork: string | null): Promise<void>;
@@ -39,6 +41,8 @@ export const engine: Engine = {
     player.addListener('onEnd', (e) => e.id === current && events.onEnd());
     player.addListener('onPlaying', (e) => e.id === current && events.onPlayingChange(e.playing));
     player.addListener('onSkipEpisode', (e) => events.onSkipEpisode(e.by));
+    player.addListener('onRepeatToggle', () => events.onRepeatToggle());
+    player.addListener('onFavoriteToggle', () => events.onFavoriteToggle());
   },
   load: ({ source, title, artist, artwork }) => {
     current += 1;

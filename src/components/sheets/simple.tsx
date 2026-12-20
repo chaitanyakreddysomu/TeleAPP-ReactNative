@@ -7,6 +7,7 @@ import { config } from '@/config';
 import { getCover } from '@/data/images';
 import { useGetSeries, useSeries, lastEpisode } from '@/data/series';
 import { api } from '@/lib/api';
+import { isRealSeries } from '@/lib/catalog';
 import { setRepeat, setSleep, setSpeed, usePlayback, type Repeat } from '@/lib/player';
 import { closeSheet, isOpen, previewCount, toast, useData } from '@/lib/store';
 import { colors } from '@/theme';
@@ -92,8 +93,10 @@ export function EpisodesSheet() {
   const window = Math.min(7, lastEpisode(s) - first + 1);
   // Paid, unowned series: stop the "up next" window at the free preview and
   // show the same unlock card the series page uses, instead of listing
-  // locked episodes past it.
-  const locked = s.fullPrice && !owned.full[s.id];
+  // locked episodes past it. A real series' unlock state is server-truth
+  // (s.fullPrice already reflects it) - the local flag is sample-only, and
+  // must not leak in from a previous account's test purchase on this phone.
+  const locked = s.fullPrice && !(isRealSeries(s.id) ? false : owned.full[s.id]);
   const preview = locked ? previewCount(owned, s.id) : Infinity;
   const last = Math.min(first + window - 1, preview);
   const list = Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i);

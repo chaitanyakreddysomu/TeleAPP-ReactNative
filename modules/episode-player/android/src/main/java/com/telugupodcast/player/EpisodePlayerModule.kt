@@ -14,7 +14,7 @@ class EpisodePlayerModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("EpisodePlayer")
 
-    Events("onReady", "onTime", "onEnd", "onPlaying", "onSkipEpisode")
+    Events("onReady", "onTime", "onEnd", "onPlaying", "onSkipEpisode", "onRepeatToggle", "onFavoriteToggle")
 
     OnCreate {
       Playback.emit = { name, body -> sendEvent(name, body) }

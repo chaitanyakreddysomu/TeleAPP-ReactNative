@@ -10,6 +10,10 @@ export type EngineEvents = {
   onPlayingChange: (playing: boolean) => void;
   /** Next (1) or previous (-1) was pressed in the notification, on headphones or in the car. */
   onSkipEpisode: (by: 1 | -1) => void;
+  /** The repeat button was pressed in the notification/lock screen. */
+  onRepeatToggle: () => void;
+  /** The favorite (heart) button was pressed in the notification/lock screen. */
+  onFavoriteToggle: () => void;
 };
 
 export type Engine = {

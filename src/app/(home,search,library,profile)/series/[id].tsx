@@ -120,7 +120,7 @@ export default function SeriesPage() {
               <Btn
                 label={resume ? `Resume Ep ${resume}` : 'Play Ep 1'}
                 bg={s.accent}
-                icon={<Solid name="play" size={19} color={colors.dark} />}
+                icon={<Icon name="playCircle" size={21} color={colors.dark} />}
                 onPress={() => resumeSeries(s.id)}
                 style={{ flex: 1 }}
               />
@@ -196,7 +196,11 @@ const Stat = ({ value, label }: { value: string; label: string }) => (
 );
 
 function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
-  const full = useData((d) => !!d.full[s.id]);
+  // A real series' unlock state is server-truth (s.fullPrice already reflects it,
+  // cleared the moment it's bought - see markBought) - the local flag below is
+  // only for the bundled sample series, and must not leak in across accounts
+  // (e.g. a previous login's test purchase on the same phone).
+  const full = useData((d) => (isRealSeries(s.id) ? false : !!d.full[s.id]));
   const preview = useData((d) => previewCount(d, s.id));
   const [page, setPage] = useState<number | 'advance'>(0);
   // Paid, not-yet-unlocked series: page chips stay visible (so the series'

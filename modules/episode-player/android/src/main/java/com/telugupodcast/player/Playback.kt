@@ -109,6 +109,15 @@ object Playback {
     emit?.invoke("onSkipEpisode", mapOf("by" to by))
   }
 
+  /** The repeat and favorite buttons of the notification: only the app knows the current repeat mode/favorites list. */
+  fun toggleRepeat() {
+    emit?.invoke("onRepeatToggle", emptyMap())
+  }
+
+  fun toggleFavorite() {
+    emit?.invoke("onFavoriteToggle", emptyMap())
+  }
+
   fun disconnect() {
     connection?.let { MediaController.releaseFuture(it) }
     connection = null

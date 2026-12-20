@@ -156,10 +156,7 @@ function PlayRing({ accent }: { accent: string }) {
 export function SkipButton({ by, big }: { by: 10 | -10; big?: boolean }) {
   return (
     <Tap onPress={() => skipSeconds(by)} accessibilityLabel={by > 0 ? 'Forward 10 seconds' : 'Back 10 seconds'} style={big ? d.skipBig : d.skip}>
-      <Icon name={by > 0 ? 'forward10' : 'back10'} size={big ? 34 : 29} width={1.5} />
-      <View style={d.ten} pointerEvents="none">
-        <T w={750} s={big ? 10.5 : 9} lh={1.2}>10</T>
-      </View>
+      <T w={750} s={big ? 17 : 14.5} lh={1.2}>{by > 0 ? '+10' : '-10'}</T>
     </Tap>
   );
 }
@@ -174,5 +171,4 @@ const d = StyleSheet.create({
   ring: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   skip: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
   skipBig: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  ten: { position: 'absolute', left: 0, right: 0, top: 1, bottom: 0, alignItems: 'center', justifyContent: 'center' },
 });

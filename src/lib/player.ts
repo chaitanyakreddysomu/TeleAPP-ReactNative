@@ -74,6 +74,11 @@ engine.listen({
     if (state.now && state.playing !== playing && Date.now() - lastTap > 1500) usePlayback.setState({ playing });
   },
   onSkipEpisode: (by) => skipEpisode(by),
+  onRepeatToggle: () => cycleRepeat(),
+  onFavoriteToggle: () => {
+    const { now } = usePlayback.getState();
+    if (now) useData.getState().toggleSaved(now.id);
+  },
 });
 
 export function play(id: string, n: number, from?: number) {
@@ -92,7 +97,7 @@ export function play(id: string, n: number, from?: number) {
   // Android 13+ hides the playback notification (though not the lock screen widget) without this -
   // asked here too, not just after login, since a sample episode can play before that.
   void initNotifications();
-  engine.load({ source, title: `Ep ${n} · ${episodeTitle(s, n)}`, artist: s.narrator ? `${s.name} · ${s.narrator}` : s.name, artwork: coverArtworkUri(id) });
+  engine.load({ source, title: episodeTitle(s, n), artist: s.narrator ? `${s.name} · ${s.narrator}` : s.name, artwork: coverArtworkUri(id) });
   engine.setSpeed(usePlayback.getState().speed);
   engine.play();
   if (realEpisode) {
@@ -152,6 +157,12 @@ export function closeMini() {
   usePlayback.setState({ now: null, time: 0 });
 }
 export const setRepeat = (repeat: Repeat) => usePlayback.setState({ repeat });
+/** Cycles off -> track -> list -> off, for the notification/lock screen's single repeat button. */
+const REPEAT_ORDER: Repeat[] = ['off', 'track', 'list'];
+export function cycleRepeat() {
+  const current = usePlayback.getState().repeat;
+  setRepeat(REPEAT_ORDER[(REPEAT_ORDER.indexOf(current) + 1) % REPEAT_ORDER.length]);
+}
 export function setSleep(minutes: number) {
   sleepAt = minutes ? Date.now() + minutes * 60_000 : 0;
   usePlayback.setState({ sleepMinutes: minutes });
