@@ -292,6 +292,8 @@ type Ui = {
   splash: 'on' | 'out' | 'off';
   /** Screen before login. */
   welcome: 'start' | 'login';
+  /** The login screen opened by itself because the saved login was missing or too old. */
+  sessionEnded: boolean;
   featured: number;
   libraryTab: LibraryTab;
   pack: number;
@@ -301,7 +303,7 @@ type Ui = {
   fresh: string | null;
 };
 export const useUi = create<Ui>(() => ({
-  sheet: null, playerOpen: false, toast: null, splash: 'on', welcome: 'start', featured: 0, libraryTab: 'Purchased', pack: 50, want: null, fresh: null,
+  sheet: null, playerOpen: false, toast: null, splash: 'on', welcome: 'start', sessionEnded: false, featured: 0, libraryTab: 'Purchased', pack: 50, want: null, fresh: null,
 }));
 
 export const openSheet = (sheet: SheetState) => useUi.setState(sheet.type === 'unlock' ? { sheet, want: sheet.want } : { sheet });

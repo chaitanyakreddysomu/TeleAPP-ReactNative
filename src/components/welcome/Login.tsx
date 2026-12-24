@@ -3,17 +3,21 @@ import { Keyboard, ScrollView, StyleSheet, TextInput, View, type TextInputInstan
 import Svg, { Path } from 'react-native-svg';
 
 import { checkEmailOrPhone, checkPassword, logIn, logInWithGoogle, logInWithTelegram, type LoginResult } from '@/lib/auth';
-import { toast, useData } from '@/lib/store';
+import { toast, useData, useUi } from '@/lib/store';
 import { colors, noOutline, useSpace } from '@/theme';
 
 import { Icon } from '../Icon';
 import { Btn, Round, T, Tap } from '../kit';
 import { Glow } from '../sheets/parts';
 
-const enter = (session: 'guest' | 'account') => useData.getState().setSession(session);
+const enter = (session: 'guest' | 'account') => {
+  useUi.setState({ sessionEnded: false });
+  useData.getState().setSession(session);
+};
 
 export function Login({ onBack }: { onBack: () => void }) {
   const { top, dockBottom } = useSpace();
+  const ended = useUi((u) => u.sessionEnded);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [hidden, setHidden] = useState(true);
@@ -28,7 +32,7 @@ export function Login({ onBack }: { onBack: () => void }) {
     try {
       const result = await login();
       if (result.ok) enter('account');
-      else toast(result.message);
+      else if (result.message) toast(result.message);
     } catch {
       toast('Could not connect. Try again.');
     } finally {
@@ -58,7 +62,7 @@ export function Login({ onBack }: { onBack: () => void }) {
       >
         <Round icon="back" size={42} label="Back" onPress={back} style={{ marginLeft: -4 }} />
         <T w={700} s={34} lh={1.15} style={{ marginTop: 26 }} accessibilityRole="header">Log in</T>
-        <T s={16} lh={1.45} c="#b4bac5" style={{ marginTop: 4, marginBottom: 24 }}>Your coins, series and history are waiting.</T>
+        <T s={16} lh={1.45} c="#b4bac5" style={{ marginTop: 4, marginBottom: 24 }}>{ended ? 'Your session has ended. Please log in again.' : 'Your coins, series and history are waiting.'}</T>
 
         <Field
           label="Email or phone number"

@@ -169,6 +169,8 @@ object Playback {
     val speech = AudioAttributes.Builder()
       .setUsage(C.USAGE_MEDIA)
       .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+      // Screen recorders and other apps get silence instead of the episode (Android 10 and newer).
+      .setAllowedCapturePolicy(C.ALLOW_CAPTURE_BY_NONE)
       .build()
 
     return ExoPlayer.Builder(context)

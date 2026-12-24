@@ -14,14 +14,32 @@ class EpisodePlayerModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("EpisodePlayer")
 
-    Events("onReady", "onTime", "onEnd", "onPlaying", "onSkipEpisode", "onRepeatToggle", "onFavoriteToggle")
+    Events("onReady", "onTime", "onEnd", "onPlaying", "onSkipEpisode", "onRepeatToggle", "onFavoriteToggle", "onScreenRecording")
 
     OnCreate {
       Playback.emit = { name, body -> sendEvent(name, body) }
+      RecordingGuard.onChange = { recording -> sendEvent("onScreenRecording", mapOf("recording" to recording)) }
+      appContext.currentActivity?.let { RecordingGuard.start(it) }
     }
 
     OnDestroy {
       Playback.emit = null
+      RecordingGuard.onChange = null
+      RecordingGuard.stop()
+    }
+
+    // Android asks to watch for recordings only while the app is on screen.
+    OnActivityEntersForeground {
+      appContext.currentActivity?.let { RecordingGuard.start(it) }
+    }
+
+    OnActivityEntersBackground {
+      RecordingGuard.stop()
+    }
+
+    /** For when the app opens while a recording already runs: that event came before anybody listened. */
+    Function("isScreenRecording") {
+      RecordingGuard.recording
     }
 
     AsyncFunction("load") { id: Int, uri: String, title: String, artist: String, artwork: String? ->

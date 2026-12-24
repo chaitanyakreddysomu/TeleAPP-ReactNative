@@ -1,22 +1,58 @@
 import * as Linking from 'expo-linking';
+import { GoogleSignin, isErrorWithCode, statusCodes } from '@react-native-google-signin/google-signin';
 
 import { api, clearInitData, setInitData } from './api';
 import { toast } from './store';
 
 /*
- * Google and email/phone+password are not real sign-up paths yet: the
- * backend (shared with the Telegram Mini App) keys every account on a real
- * Telegram id, so only Telegram login can create a brand-new account.
- * Google/email are meant to become "sign in with an account you already
- * linked from Profile" later, the same way the Mini App's web version does
- * it - not wired here yet.
+ * Email/phone+password is not a real sign-up path yet: the backend (shared
+ * with the Telegram Mini App) keys every account on a real Telegram id, so
+ * only Telegram login can create a brand-new account. Email is meant to
+ * become "sign in with an account you already linked from Profile" later,
+ * the same way Google already works below - not wired here yet.
  */
 export type LoginResult = { ok: true } | { ok: false; message: string };
 
 const notReady: LoginResult = { ok: false, message: 'Login is not connected yet. Use Skip sign in.' };
 
 export const logIn = async (emailOrPhone: string, password: string): Promise<LoginResult> => notReady;
-export const logInWithGoogle = async (): Promise<LoginResult> => notReady;
+
+// Same Google Cloud project/web client id as TeleMiniApp/src/api.js's
+// GOOGLE_CLIENT_ID - the backend's google-login.js verifies the token's
+// audience against that same id, so an idToken minted here (via this app's
+// own Android OAuth client in the same project) is accepted there too.
+const GOOGLE_WEB_CLIENT_ID = '264939828567-g59lpqioprs6010878dvrsnj52l4r1ud.apps.googleusercontent.com';
+
+let googleConfigured = false;
+function ensureGoogleConfigured() {
+  if (googleConfigured) return;
+  GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+  googleConfigured = true;
+}
+
+/**
+ * Resolves to whichever Telegram account already linked that Google account
+ * from the web Mini App's Profile > Linked accounts (see google-login.js) -
+ * same restriction as there: this never creates a brand-new account.
+ */
+export async function logInWithGoogle(): Promise<LoginResult> {
+  ensureGoogleConfigured();
+  try {
+    await GoogleSignin.hasPlayServices();
+    const result = await GoogleSignin.signIn();
+    const idToken = result.data?.idToken;
+    if (!idToken) return { ok: false, message: 'Google did not return a sign-in token. Try again.' };
+
+    const { initData } = await api('/api/google-login', { method: 'POST', body: JSON.stringify({ credential: idToken }) });
+    await setInitData(initData);
+    return { ok: true };
+  } catch (err) {
+    if (isErrorWithCode(err) && (err.code === statusCodes.SIGN_IN_CANCELLED || err.code === statusCodes.IN_PROGRESS)) {
+      return { ok: false, message: '' };
+    }
+    return { ok: false, message: err instanceof Error ? err.message : 'Google sign-in failed. Try again.' };
+  }
+}
 
 type StartResponse = { token: string; deepLink: string; expiresIn: number };
 type StatusResponse = { status: 'pending' | 'verified' | 'expired'; initData?: string };

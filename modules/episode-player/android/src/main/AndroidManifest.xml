@@ -4,8 +4,11 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Lets the app know when the screen is being recorded (Android 15 and newer). See RecordingGuard.kt. -->
+  <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
 
-  <application>
+  <!-- No app may record the sound this app plays, not even the system screen recorder (Android 10 and newer). -->
+  <application android:allowAudioPlaybackCapture="false">
     <service
       android:name=".PlaybackService"
       android:exported="false"

@@ -9,14 +9,15 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Dock } from '@/components/Dock';
 import { Player } from '@/components/Player';
+import { RecordingCover } from '@/components/RecordingCover';
 import { SheetHost } from '@/components/sheets/SheetHost';
 import { Splash } from '@/components/Splash';
 import { Toast } from '@/components/Toast';
 import { Welcome } from '@/components/welcome/Welcome';
-import { isLoggedIn } from '@/lib/api';
 import { loadPlaylists } from '@/lib/catalog';
 import { initNotifications } from '@/lib/notifications';
 import { registerPush } from '@/lib/push';
+import { checkSession } from '@/lib/session';
 import { openSheet, toast, useData, useLoaded, waitingTotal } from '@/lib/store';
 import { colors } from '@/theme';
 
@@ -43,13 +44,14 @@ export default function RootLayout() {
   // "account" only means the local welcome flow is past login - it's also
   // set for a Skip sign in test session, which has no real server session at
   // all, so this checks the real stored initData (see lib/api.ts) before
-  // calling anything that needs it.
+  // calling anything that needs it. If it is missing, checkSession opens the
+  // login screen; if the server refuses it later, lib/session.ts does the same.
   useEffect(() => {
-    if (session !== 'account') return;
-    void initNotifications();
-    isLoggedIn().then((real) => {
-      if (!real) return;
-      loadPlaylists().catch((err) => toast(err?.message || 'Could not load series from server'));
+    if (!session) return;
+    checkSession().then((real) => {
+      if (!real || session !== 'account') return;
+      void initNotifications();
+      loadPlaylists().catch((err) => err?.status !== 401 && toast(err?.message || 'Could not load series from server'));
       useData.getState().syncCoins().catch((err) => toast(err?.message || 'Could not sync coins'));
       void registerPush();
     });
@@ -67,7 +69,7 @@ export default function RootLayout() {
       const resumed = !!appState.current?.match(/inactive|background/) && next === 'active';
       appState.current = next;
       if (!resumed) return;
-      isLoggedIn().then((real) => {
+      checkSession().then((real) => {
         if (real) useData.getState().syncCoins().catch(() => {});
       });
     });
@@ -85,7 +87,7 @@ export default function RootLayout() {
       const before = useData.getState();
       const waitingBefore = waitingTotal(before.waiting);
       if (!waitingBefore) return;
-      const real = await isLoggedIn();
+      const real = await checkSession();
       if (!real) return;
       const coinsBefore = before.coins;
       try {
@@ -129,6 +131,7 @@ export default function RootLayout() {
           <SheetHost />
           <Splash />
           <Toast />
+          <RecordingCover />
         </View>
       </ThemeProvider>
     </GestureHandlerRootView>

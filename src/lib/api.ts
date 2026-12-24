@@ -36,14 +36,21 @@ export async function isLoggedIn() {
   return !!initData;
 }
 
+let rejected: () => void = () => {};
+/** Called when the server says the login is missing or too old (see lib/session.ts). */
+export function onSessionRejected(listener: () => void) {
+  rejected = listener;
+}
+
 export async function api(path: string, options: RequestInit = {}) {
   await ensureLoaded();
+  const sent = initData;
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
       ...options.headers,
-      ...(initData ? { 'X-Telegram-Init-Data': initData } : {}),
+      ...(sent ? { 'X-Telegram-Init-Data': sent } : {}),
     },
   });
   if (!res.ok) {
@@ -55,6 +62,8 @@ export async function api(path: string, options: RequestInit = {}) {
     }
     const err = new Error(detail || `${path} failed: ${res.status}`) as Error & { status?: number };
     err.status = res.status;
+    // A late answer to an older login must not end a new one.
+    if (res.status === 401 && sent === initData) rejected();
     throw err;
   }
   return res.json();
