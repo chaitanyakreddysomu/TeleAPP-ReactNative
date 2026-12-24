@@ -44,6 +44,8 @@ type Data = {
   /** The real Telegram name/username, once synced from the account (see syncCoins) - null for a guest, or before the first sync. Screens fall back to config.user's sample name/handle until then. */
   profileName: string | null;
   profileHandle: string | null;
+  /** The signed-in user's real refer-and-earn link (see referral-info.js), once synced - null for a guest, or before the first sync. Screens fall back to config.referLink until then. */
+  referralLink: string | null;
   /** null until the user logs in. Guest is the test button on the login screen. */
   session: null | 'guest' | 'account';
 };
@@ -79,6 +81,7 @@ const sample: Data = {
   googleEmail: null,
   profileName: null,
   profileHandle: null,
+  referralLink: null,
   session: null,
 };
 
@@ -182,6 +185,8 @@ export const useData = create<Data & Actions>()(
           const whoami = await api('/api/whoami');
           const history = await api('/api/coin-history');
           const favourites = await api('/api/favourites').catch(() => ({ items: [] as string[] }));
+          // 403 while refer-and-earn isn't gated open yet (see referral-info.js) - keep whatever was last loaded.
+          const referral = await api('/api/referral-info').catch(() => null);
           set((s) => ({
             coins: whoami.coins ?? 0,
             waiting: whoami.pendingCoinClaim ? [whoami.pendingCoinClaim.coins] : [],
@@ -197,6 +202,7 @@ export const useData = create<Data & Actions>()(
             googleEmail: whoami.googleLinked?.email ?? null,
             profileName: [whoami.firstName, whoami.lastName].filter(Boolean).join(' ') || s.profileName,
             profileHandle: whoami.username ? `@${whoami.username}` : s.profileHandle,
+            referralLink: referral?.referralLink ?? s.referralLink,
             // Real favourites (see favourite-toggle.js) replace whatever this
             // device had for real series - any sample-series favourite stays,
             // since those never had a server copy to begin with.

@@ -63,7 +63,10 @@ export default function SeriesPage() {
     setTab(t);
     if (y.current > line) scroll.current?.scrollTo({ y: line, animated: false });
   };
-  const share = () => Share.share({ message: `${s.name} on ${config.appName}\n${config.referLink}` }).catch(() => toast('Sharing is not available here'));
+  const share = () => {
+    const referralLink = useData.getState().referralLink ?? config.referLink;
+    return Share.share({ message: `${s.name} on ${config.appName}\n${referralLink}` }).catch(() => toast('Sharing is not available here'));
+  };
   const favourite = () => toast(useData.getState().toggleSaved(s.id) ? 'Added to Favourites' : 'Removed from Favourites');
 
   const tint = mix(s.accent, colors.bg, 14);

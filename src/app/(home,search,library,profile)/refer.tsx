@@ -10,14 +10,14 @@ import { colors } from '@/theme';
 
 const PREFIX = 'Referral: ';
 
-async function copyLink() {
-  await Clipboard.setStringAsync(config.referLink);
-  toast('Link copied');
-}
-
 export default function Refer() {
   const activity = useData((d) => d.activity);
+  const referralLink = useData((d) => d.referralLink) ?? config.referLink;
   const friends = activity.filter((a) => a.title.startsWith(PREFIX)).map((a) => ({ ...a, title: a.title.slice(PREFIX.length) }));
+  const copyLink = async () => {
+    await Clipboard.setStringAsync(referralLink);
+    toast('Link copied');
+  };
   return (
     <Page>
       <BackButton />
@@ -27,7 +27,7 @@ export default function Refer() {
         <T lh={1.45} c="#e2f5ff" style={{ maxWidth: 200, marginTop: 8 }}>{`You get ${config.referCoins} coins each time someone new opens the app from your link.`}</T>
       </View>
       <View style={r.link}>
-        <T s={16} one style={{ flex: 1 }}>{config.referLink.replace('https://', '')}</T>
+        <T s={16} one style={{ flex: 1 }}>{referralLink.replace('https://', '')}</T>
         <Btn label="Copy" bg={colors.brand} color="#02151f" onPress={copyLink} style={{ height: 46, paddingHorizontal: 20 }} />
       </View>
       <View style={{ flexDirection: 'row', gap: 12, marginHorizontal: 20, marginTop: 14 }}>
