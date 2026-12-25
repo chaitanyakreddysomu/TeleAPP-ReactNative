@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { getArt } from '@/data/images';
 import { useGetSeries } from '@/data/series';
@@ -36,12 +36,17 @@ export function TopPopup() {
 
   if (!show || !popup) return null;
 
-  const series = popup.seriesId ? getSeries(popup.seriesId) : null;
+  // Falls back to the old shape (no "action" field, just a seriesId) for a
+  // popup saved before this option existed.
+  const action = popup.action || (popup.seriesId ? 'series' : 'none');
+  const series = action === 'series' && popup.seriesId ? getSeries(popup.seriesId) : null;
+  const canTap = action === 'series' ? !!series : action === 'link' ? !!popup.link : false;
 
   const close = () => setDismissed(true);
   const openFromPopup = () => {
     close();
-    if (popup.seriesId) openSeries(popup.seriesId);
+    if (action === 'series' && popup.seriesId) openSeries(popup.seriesId);
+    else if (action === 'link' && popup.link) void Linking.openURL(popup.link);
   };
 
   return (
@@ -51,7 +56,7 @@ export function TopPopup() {
           <Icon name="close" size={14} />
         </Tap>
         {popup.imageOnly ? (
-          <Tap onPress={series ? openFromPopup : close} disabled={!series}>
+          <Tap onPress={canTap ? openFromPopup : close} disabled={!canTap}>
             <Image source={{ uri: popup.imageUrl }} style={s.image} contentFit="cover" />
           </Tap>
         ) : (
@@ -67,8 +72,8 @@ export function TopPopup() {
                   {`\u{1F381} Refer ${milestone.referrals}, earn ${milestone.bonusCoins} bonus coins`}
                 </T>
               )}
-              <Tap onPress={series ? openFromPopup : close} style={s.btn}>
-                <T w={700} s={13} c="#fff">{popup.buttonLabel || (series ? `Open ${series.name}` : 'OK')}</T>
+              <Tap onPress={canTap ? openFromPopup : close} style={s.btn}>
+                <T w={700} s={13} c="#fff">{popup.buttonLabel || (series ? `Open ${series.name}` : canTap ? 'Open' : 'OK')}</T>
               </Tap>
             </View>
           </View>

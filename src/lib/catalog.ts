@@ -147,7 +147,10 @@ export type PopupConfig = {
   title: string;
   message: string;
   buttonLabel: string;
+  /** What tapping it does - missing on a popup saved before this existed, which falls back to 'series' if it has a seriesId. */
+  action?: 'none' | 'series' | 'link';
   seriesId: string | null;
+  link?: string;
   milestoneIndex: number | string | null;
   imageOnly: boolean;
   imageUrl: string;
