@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode, type Ref } from 'react';
-import { Keyboard, ScrollView, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
+import { Keyboard, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { checkEmailOrPhone, checkPassword, logIn, logInWithGoogle, logInWithTelegram, type LoginResult } from '@/lib/auth';
@@ -7,8 +7,14 @@ import { toast, useData, useUi } from '@/lib/store';
 import { colors, noOutline, useSpace } from '@/theme';
 
 import { Icon } from '../Icon';
-import { Btn, Round, T, Tap } from '../kit';
-import { Glow } from '../sheets/parts';
+import { Btn, T, Tap } from '../kit';
+import { WelcomeBackdrop } from './Backdrop';
+
+// Email/phone+password and "Continue with Telegram" are fully built and
+// working (see lib/auth.ts's logIn/logInWithTelegram) but hidden from the UI
+// for now - only Google sign-in is shown. Flip this to true to bring the rest
+// back without touching any of the logic below.
+const SHOW_OTHER_LOGINS = false;
 
 const enter = (session: 'guest' | 'account') => {
   useUi.setState({ sessionEnded: false });
@@ -16,7 +22,7 @@ const enter = (session: 'guest' | 'account') => {
 };
 
 export function Login({ onBack }: { onBack: () => void }) {
-  const { top, dockBottom } = useSpace();
+  const { dockBottom } = useSpace();
   const ended = useUi((u) => u.sessionEnded);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -44,73 +50,24 @@ export function Login({ onBack }: { onBack: () => void }) {
     setErrors(found);
     if (!found.name && !found.password) void run(() => logIn(name.trim(), password));
   };
-  const back = () => {
-    Keyboard.dismiss();
-    onBack();
-  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 420 }}>
-        <Glow color={colors.brand} />
-      </View>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={{ flexGrow: 1, paddingTop: top + 6, paddingBottom: dockBottom + 6, paddingHorizontal: 24 }}
-      >
-        <Round icon="back" size={42} label="Back" onPress={back} style={{ marginLeft: -4 }} />
-        <T w={700} s={34} lh={1.15} style={{ marginTop: 26 }} accessibilityRole="header">Log in</T>
-        <T s={16} lh={1.45} c="#b4bac5" style={{ marginTop: 4, marginBottom: 24 }}>{ended ? 'Your session has ended. Please log in again.' : 'Your coins, series and history are waiting.'}</T>
+      <WelcomeBackdrop onBack={onBack} />
 
-        <Field
-          label="Email or phone number"
-          value={name}
-          error={errors.name}
-          onChangeText={(t) => {
-            setName(t);
-            setErrors((e) => ({ ...e, name: '' }));
-          }}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="username"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => passwordBox.current?.focus()}
+      <View style={[l.bottom, { paddingBottom: dockBottom + 10 }]}>
+        <T w={750} s={34} lh={1.12} style={{ letterSpacing: -0.4 }} accessibilityRole="header">Log in to continue</T>
+        <T s={16} lh={1.45} c="#c3c8d1" style={{ marginTop: 10, marginBottom: 26 }}>{ended ? 'Your session has ended. Please log in again.' : 'Your coins, series and history are waiting.'}</T>
+
+        <Btn
+          label={busy ? 'Please wait' : 'Continue with Google'}
+          size={18}
+          bg={colors.brand}
+          color="#02151f"
+          icon={busy ? undefined : <GoogleLogo />}
+          onPress={() => void run(logInWithGoogle)}
+          style={{ height: 58, borderRadius: 29 }}
         />
-        <Field
-          label="Password"
-          inputRef={passwordBox}
-          value={password}
-          error={errors.password}
-          onChangeText={(t) => {
-            setPassword(t);
-            setErrors((e) => ({ ...e, password: '' }));
-          }}
-          secureTextEntry={hidden}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="current-password"
-          returnKeyType="go"
-          onSubmitEditing={submit}
-        >
-          <Tap onPress={() => setHidden(!hidden)} accessibilityLabel={hidden ? 'Show password' : 'Hide password'} style={l.eye}>
-            <Icon name={hidden ? 'eye' : 'eyeOff'} color={colors.mute} />
-          </Tap>
-        </Field>
-
-        <Btn label={busy ? 'Please wait' : 'Log in'} size={18} bg={colors.brand} color="#02151f" onPress={submit} style={{ height: 56, marginTop: 8 }} />
-
-        <View style={l.or}>
-          <View style={l.line} />
-          <T c={colors.mute}>or</T>
-          <View style={l.line} />
-        </View>
-
-        <Btn label="Continue with Google" bg={colors.surface2} color={colors.ink} icon={<GoogleLogo />} onPress={() => void run(logInWithGoogle)} style={l.other} />
-        <Btn label="Continue with Telegram" bg={colors.surface2} color={colors.ink} icon={<TelegramLogo />} onPress={() => void run(logInWithTelegram)} style={[l.other, { marginTop: 10 }]} />
 
         {/* Only while developing. It does not appear in the published app. */}
         {__DEV__ ? (
@@ -118,7 +75,64 @@ export function Login({ onBack }: { onBack: () => void }) {
             <T w={600} s={16} c="#ffffffc4">Skip sign in (test only)</T>
           </Tap>
         ) : null}
-      </ScrollView>
+
+        {SHOW_OTHER_LOGINS && (
+          <>
+            <View style={l.or}>
+              <View style={l.line} />
+              <T c={colors.mute}>or</T>
+              <View style={l.line} />
+            </View>
+
+            <Field
+              label="Email or phone number"
+              value={name}
+              error={errors.name}
+              onChangeText={(t) => {
+                setName(t);
+                setErrors((e) => ({ ...e, name: '' }));
+              }}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="username"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordBox.current?.focus()}
+            />
+            <Field
+              label="Password"
+              inputRef={passwordBox}
+              value={password}
+              error={errors.password}
+              onChangeText={(t) => {
+                setPassword(t);
+                setErrors((e) => ({ ...e, password: '' }));
+              }}
+              secureTextEntry={hidden}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="current-password"
+              returnKeyType="go"
+              onSubmitEditing={submit}
+            >
+              <Tap onPress={() => setHidden(!hidden)} accessibilityLabel={hidden ? 'Show password' : 'Hide password'} style={l.eye}>
+                <Icon name={hidden ? 'eye' : 'eyeOff'} color={colors.mute} />
+              </Tap>
+            </Field>
+
+            <Btn label={busy ? 'Please wait' : 'Log in'} size={18} bg={colors.brand} color="#02151f" onPress={submit} style={{ height: 56, marginTop: 8 }} />
+            <Btn
+              label={busy ? 'Please wait' : 'Continue with Telegram'}
+              bg={colors.surface2}
+              color={colors.ink}
+              icon={busy ? undefined : <TelegramLogo />}
+              onPress={() => void run(logInWithTelegram)}
+              style={[l.other, { marginTop: 10 }]}
+            />
+          </>
+        )}
+      </View>
     </View>
   );
 }
@@ -162,6 +176,7 @@ const TelegramLogo = () => (
 );
 
 const l = StyleSheet.create({
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24 },
   box: { height: 56, flexDirection: 'row', alignItems: 'center', borderRadius: 18, borderWidth: 1.5, borderColor: '#ffffff14', backgroundColor: colors.surface },
   input: { flex: 1, height: '100%', paddingHorizontal: 17, paddingVertical: 0, color: '#fff', fontFamily: 'TPSans-500', fontSize: 17, includeFontPadding: false, ...noOutline },
   eye: { width: 50, height: '100%', alignItems: 'center', justifyContent: 'center' },
