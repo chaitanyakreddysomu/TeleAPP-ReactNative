@@ -86,6 +86,7 @@ type ApiPlaylist = {
   priceCoins: number;
   episodeCount?: number;
   views?: number;
+  note?: string | null;
 };
 
 /** "41.9M" style abbreviation, matching the sample series' own plays strings. */
@@ -136,7 +137,53 @@ function adaptPlaylist(p: ApiPlaylist): Series {
     newDaily: p.status !== 'completed',
     fullPrice: p.isPaid && !p.isPurchased ? p.priceCoins : undefined,
     isPaid: p.isPaid,
+    note: p.note || undefined,
   };
+}
+
+export type NoteConfig = { enabled: boolean; text: string };
+export type PopupConfig = {
+  enabled: boolean;
+  title: string;
+  message: string;
+  buttonLabel: string;
+  seriesId: string | null;
+  milestoneIndex: number | string | null;
+  imageOnly: boolean;
+  imageUrl: string;
+};
+type AppConfigState = {
+  heroIds: string[];
+  note: NoteConfig | null;
+  popup: PopupConfig | null;
+  popupSeenToday: boolean;
+  milestone: { referrals: number; bonusCoins: number } | null;
+  loaded: boolean;
+};
+export const useAppConfig = create<AppConfigState>(() => ({
+  heroIds: [],
+  note: null,
+  popup: null,
+  popupSeenToday: false,
+  milestone: null,
+  loaded: false,
+}));
+
+/** The admin's app-wide customisation (hero picks, note banner, top popup) - public, works for guests too. */
+export async function loadAppConfig() {
+  try {
+    const res = await api('/api/app-config?platform=app');
+    useAppConfig.setState({
+      heroIds: res.heroIds || [],
+      note: res.note || null,
+      popup: res.popup || null,
+      popupSeenToday: !!res.popupSeenToday,
+      milestone: res.milestone || null,
+      loaded: true,
+    });
+  } catch {
+    useAppConfig.setState({ loaded: true });
+  }
 }
 
 export async function loadPlaylists() {

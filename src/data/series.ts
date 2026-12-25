@@ -26,6 +26,8 @@ export type Series = {
   views?: number;
   /** Returns the audio link of an episode. Without it, the sample sound plays. */
   audio?: (episode: number) => string;
+  /** Admin-set note shown with this series (see AdminDashboard's "Series note") - sample series don't have one. */
+  note?: string;
 };
 
 /** SAMPLE SERIES. Replace with your own. Images are matched by `id` in images.ts. */

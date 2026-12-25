@@ -6,7 +6,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { getArt } from '@/data/images';
 import { FEATURED, getAllSeries, useGetSeries, useSeries, type Series } from '@/data/series';
-import { useAllSeries } from '@/lib/catalog';
+import { useAllSeries, useAppConfig } from '@/lib/catalog';
 import { openSeries } from '@/lib/nav';
 import { resumeSeries } from '@/lib/player';
 import { toast, useData, useUi } from '@/lib/store';
@@ -18,9 +18,19 @@ import { Btn, Heart, Round, T } from './kit';
 const HERO_HEIGHT = 556;
 const show = (i: number, length: number) => useUi.setState({ featured: (i + length) % length });
 
-/** Real series once loaded, otherwise the sample FEATURED picks - never both at once. */
-function featuredIds(real: Series[]) {
-  return real.length ? real.slice(0, 5).map((s) => s.id) : FEATURED;
+/**
+ * The admin's hero picks (see AdminDashboard's Hero Banner) when there are
+ * any and the real series list has loaded - otherwise the first 5 real
+ * series, or the sample FEATURED picks before anything's loaded.
+ */
+function featuredIds(real: Series[], heroIds: string[]) {
+  if (real.length) {
+    const byId = new Map(real.map((s) => [s.id, s]));
+    const picked = heroIds.filter((id) => byId.has(id));
+    if (picked.length) return picked;
+    return real.slice(0, 5).map((s) => s.id);
+  }
+  return FEATURED;
 }
 
 const createSwipe = () =>
@@ -28,14 +38,15 @@ const createSwipe = () =>
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
     onPanResponderTerminationRequest: () => false,
     onPanResponderRelease: (_, g) => {
-      if (Math.abs(g.dx) > 40) show(useUi.getState().featured + (g.dx < 0 ? 1 : -1), featuredIds(getAllSeries()).length);
+      if (Math.abs(g.dx) > 40) show(useUi.getState().featured + (g.dx < 0 ? 1 : -1), featuredIds(getAllSeries(), useAppConfig.getState().heroIds).length);
     },
   });
 
 export function Hero({ active }: { active: boolean }) {
   const { top } = useSpace();
   const getSeries = useGetSeries();
-  const featured = featuredIds(useAllSeries());
+  const heroIds = useAppConfig((c) => c.heroIds);
+  const featured = featuredIds(useAllSeries(), heroIds);
   const index = useUi((u) => u.featured) % featured.length;
   const ready = useUi((u) => u.splash === 'off');
   const still = useReducedMotion();

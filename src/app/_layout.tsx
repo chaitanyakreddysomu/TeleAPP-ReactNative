@@ -8,13 +8,15 @@ import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Dock } from '@/components/Dock';
+import { NoteBar } from '@/components/NoteBar';
 import { Player } from '@/components/Player';
 import { RecordingCover } from '@/components/RecordingCover';
 import { SheetHost } from '@/components/sheets/SheetHost';
 import { Splash } from '@/components/Splash';
 import { Toast } from '@/components/Toast';
+import { TopPopup } from '@/components/TopPopup';
 import { Welcome } from '@/components/welcome/Welcome';
-import { loadPlaylists } from '@/lib/catalog';
+import { loadAppConfig, loadPlaylists } from '@/lib/catalog';
 import { initNotifications } from '@/lib/notifications';
 import { registerPush } from '@/lib/push';
 import { checkSession } from '@/lib/session';
@@ -55,6 +57,13 @@ export default function RootLayout() {
       useData.getState().syncCoins().catch((err) => toast(err?.message || 'Could not sync coins'));
       void registerPush();
     });
+  }, [session]);
+
+  // Hero picks/note/popup are public and apply to guests too, unlike
+  // syncCoins above which needs a real account.
+  useEffect(() => {
+    if (!session) return;
+    void loadAppConfig();
   }, [session]);
 
   // Coin top-ups are approved by the admin in Telegram, not in this app - the
@@ -118,12 +127,16 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <View style={{ flex: 1 }} onLayout={() => SplashScreen.hide()}>
           {session ? (
-            <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }} tabBar={(props) => <Dock {...props} />}>
-              <Tabs.Screen name="(home)" />
-              <Tabs.Screen name="(library)" />
-              <Tabs.Screen name="(profile)" />
-              <Tabs.Screen name="(search)" />
-            </Tabs>
+            <View style={{ flex: 1 }}>
+              <NoteBar />
+              <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }} tabBar={(props) => <Dock {...props} />}>
+                <Tabs.Screen name="(home)" />
+                <Tabs.Screen name="(library)" />
+                <Tabs.Screen name="(profile)" />
+                <Tabs.Screen name="(search)" />
+              </Tabs>
+              <TopPopup />
+            </View>
           ) : (
             <Welcome />
           )}

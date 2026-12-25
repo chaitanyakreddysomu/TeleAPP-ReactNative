@@ -109,6 +109,7 @@ export default function SeriesPage() {
                 </>
               ) : null}
             </View>
+            {s.note ? <T w={600} s={13} c={colors.coin} style={{ marginTop: 6, textAlign: 'center' }}>{s.note}</T> : null}
           </View>
         </View>
 
