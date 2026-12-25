@@ -2,7 +2,7 @@
   "expo": {
     "name": "Telugu Podcast",
     "slug": "main-app-tp",
-    "version": "1.0.19",
+    "version": "1.0.20",
     "platforms": [
       "android",
       "web"
@@ -13,7 +13,7 @@
     "userInterfaceStyle": "dark",
     "android": {
       "package": "com.telugupodcast.app",
-      "versionCode": 20,
+      "versionCode": 21,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
