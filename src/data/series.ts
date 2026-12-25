@@ -28,6 +28,8 @@ export type Series = {
   audio?: (episode: number) => string;
   /** Admin-set note shown with this series (see AdminDashboard's "Series note") - sample series don't have one. */
   note?: string;
+  /** 'membership' mixes several series' episodes together by upload date - sample series are always 'normal'. */
+  kind?: string;
 };
 
 /** SAMPLE SERIES. Replace with your own. Images are matched by `id` in images.ts. */
@@ -96,6 +98,13 @@ export const episodeSeconds = (s: Series, n: number) => {
   const real = realEpisodes(s.id)?.[n - 1];
   if (real) return real.duration_seconds || 1;
   return 540 + ((n * 137 + SERIES.indexOf(s) * 71) % 380);
+};
+/** Which series a membership episode actually belongs to (null for a normal series). */
+export const episodeSeriesTitle = (s: Series, n: number) => (s.kind === 'membership' ? realEpisodes(s.id)?.[n - 1]?.seriesTitle || null : null);
+/** "3 Jan" - shown instead of a meaningless cross-series episode number for a membership. */
+export const episodeDate = (s: Series, n: number) => {
+  const iso = realEpisodes(s.id)?.[n - 1]?.created_at;
+  return iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
 };
 
 /* Advance episodes: made already, but released one per day. Completed series have none. */

@@ -28,6 +28,8 @@ export type RealEpisode = {
   locked: boolean;
   advanced?: boolean;
   beyondPreview?: boolean;
+  /** Only set for a membership playlist's episodes - which series this one is actually from (see episodes.js). */
+  seriesTitle?: string | null;
 };
 
 type SeriesGate = { locked: boolean; price: number; total: number; advanced: number; remaining: number; coins: number } | null;
@@ -87,6 +89,7 @@ type ApiPlaylist = {
   episodeCount?: number;
   views?: number;
   note?: string | null;
+  kind?: string;
 };
 
 /** "41.9M" style abbreviation, matching the sample series' own plays strings. */
@@ -138,6 +141,7 @@ function adaptPlaylist(p: ApiPlaylist): Series {
     fullPrice: p.isPaid && !p.isPurchased ? p.priceCoins : undefined,
     isPaid: p.isPaid,
     note: p.note || undefined,
+    kind: p.kind === 'membership' ? 'membership' : 'normal',
   };
 }
 

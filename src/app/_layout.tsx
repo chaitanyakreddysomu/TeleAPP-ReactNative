@@ -8,7 +8,6 @@ import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Dock } from '@/components/Dock';
-import { NoteBar } from '@/components/NoteBar';
 import { Player } from '@/components/Player';
 import { RecordingCover } from '@/components/RecordingCover';
 import { SheetHost } from '@/components/sheets/SheetHost';
@@ -128,7 +127,8 @@ export default function RootLayout() {
         <View style={{ flex: 1 }} onLayout={() => SplashScreen.hide()}>
           {session ? (
             <View style={{ flex: 1 }}>
-              <NoteBar />
+              {/* The note banner was pulled - its scroll animation at the root
+                  of the tree was causing serious lag across the whole app. */}
               <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }} tabBar={(props) => <Dock {...props} />}>
                 <Tabs.Screen name="(home)" />
                 <Tabs.Screen name="(library)" />

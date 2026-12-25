@@ -3,6 +3,8 @@ import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { Sparkles } from 'lucide-react-native';
+
 import { HeaderLogo } from '@/components/HeaderLogo';
 import { Hero } from '@/components/Hero';
 import { Solid } from '@/components/Icon';
@@ -36,6 +38,7 @@ export default function Home() {
       <Hero active={focused && atTop} />
       <Header top={top} />
       <ContinueListening />
+      <MembershipRow all={all} />
       <Section title={lists.top.title} onMore={() => openList('top')}>
         <HRow>
           {lists.top.items.map((s, i) => (
@@ -121,10 +124,41 @@ function ContinueListening() {
   );
 }
 
+/** Like Continue Listening, but one full-width card per row - a membership
+ * mixes several series together for the month, not just one series' progress. */
+function MembershipRow({ all }: { all: ReturnType<typeof useAllSeries> }) {
+  const memberships = all.filter((s) => s.kind === 'membership').slice(0, 2);
+  if (!memberships.length) return null;
+  return (
+    <View style={{ marginTop: 32 }}>
+      <View style={{ paddingHorizontal: 20, marginBottom: 14 }}>
+        <T w={650} s={21} lh={1.1}>Memberships</T>
+      </View>
+      <View style={{ paddingHorizontal: 20, gap: 10 }}>
+        {memberships.map((s) => (
+          <Tap key={s.id} onPress={() => openSeries(s.id)} style={h.membership} accessibilityLabel={`${s.name}, ${s.episodes} episodes this month`}>
+            <View style={h.membershipIcon}>
+              <Sparkles size={22} color={colors.coin} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T w={600} s={16} lh={1.2} one>{s.name}</T>
+              <T s={13.5} lh={1.4} c={colors.mute}>
+                {`${s.episodes} episode${s.episodes === 1 ? '' : 's'} this month${s.fullPrice ? ` · ${s.fullPrice} coins` : ''}`}
+              </T>
+            </View>
+          </Tap>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const h = StyleSheet.create({
   header: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center', gap: 10 },
   coins: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingLeft: 10, paddingRight: 13, borderRadius: 20, backgroundColor: '#0000006b' },
   rank: { position: 'absolute', left: -5, bottom: -34, width: 130, height: 172 },
   resume: { width: 288, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 16, backgroundColor: colors.surface },
   track: { height: 3, borderRadius: 2, backgroundColor: '#ffffff24', marginTop: 6, overflow: 'hidden' },
+  membership: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.surface },
+  membershipIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f3c34e21' },
 });

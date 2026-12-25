@@ -40,6 +40,8 @@ type Props = {
   n: number;
   /** Second line. When set, the first line also shows the series name. */
   note?: string;
+  /** Replaces the duration/free-or-advance second line without touching the title - unlike `note`, which also prefixes the title with the series name. Used for a membership's episodes, which keep their own file name as the title. */
+  sub?: string;
   /** Replaces the download or price button. Pass null for nothing. */
   right?: ReactNode;
   /** Place in the list, to slide rows in one after another. */
@@ -47,7 +49,7 @@ type Props = {
   /** Runs just before the episode opens. */
   onOpen?: () => void;
 };
-export function EpisodeRow({ s, n, note, right, rise: order, onOpen }: Props) {
+export function EpisodeRow({ s, n, note, sub, right, rise: order, onOpen }: Props) {
   const open = useData((d) => isOpen(d, s.id, n));
   const done = useData((d) => d.progress.find((x) => x.id === s.id && x.n === n)?.p ?? 0);
   const now = usePlayback((p) => p.now?.id === s.id && p.now.n === n);
@@ -73,6 +75,7 @@ export function EpisodeRow({ s, n, note, right, rise: order, onOpen }: Props) {
           </T>
           <T s={13.5} lh={1.4} one c={colors.mute}>
             {note ??
+              sub ??
               `${Math.round(episodeSeconds(s, n) / 60)} min${
                 n <= config.freeEpisodes ? ' · Free' : isAdvance(s, n) ? (isRealSeries(s.id) ? ' · Advance episode' : ` · Out on ${releaseDay(s, n)}`) : ''
               }`}

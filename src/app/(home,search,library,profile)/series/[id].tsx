@@ -12,7 +12,7 @@ import { Btn, Chip, Grid, Heart, HRow, Round, T, Tap } from '@/components/kit';
 import { PaidCard } from '@/components/PaidCard';
 import { config } from '@/config';
 import { getArt, getCover, getTitle } from '@/data/images';
-import { advanceEpisodeNumbers, hasAdvanceEpisodes, useSeries, type Series } from '@/data/series';
+import { advanceEpisodeNumbers, episodeDate, episodeSeriesTitle, hasAdvanceEpisodes, useSeries, type Series } from '@/data/series';
 import { isRealSeries, loadEpisodes, useAllSeries } from '@/lib/catalog';
 import { goBack } from '@/lib/nav';
 import { resumeSeries } from '@/lib/player';
@@ -125,9 +125,12 @@ export default function SeriesPage() {
               <Btn
                 label={resume ? `Resume Ep ${resume}` : 'Play Ep 1'}
                 bg={s.accent}
-                icon={<Play size={19} color={colors.dark} fill={colors.dark} />}
+                icon={<Play size={14} color={colors.dark} fill={colors.dark} />}
                 onPress={() => resumeSeries(s.id)}
-                style={{ flex: 1 }}
+                size={13}
+                // 25% smaller than the default Btn (height 50 -> 38, etc.) - this
+                // button specifically, not every Btn in the app.
+                style={{ flex: 1, height: 38, borderRadius: 21, paddingHorizontal: 20, gap: 6 }}
               />
               <Round label="Favourite" onPress={favourite}>
                 <Heart id={s.id} />
@@ -216,8 +219,12 @@ function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
   const hasAdvance = hasAdvanceEpisodes(s);
   const advance = page === 'advance';
   const pageNum = typeof page === 'number' ? page : 0;
-  const first = locked ? 1 : pageNum * PER_PAGE + 1;
-  const last = locked ? preview : Math.min(s.episodes, first + PER_PAGE - 1);
+  // A membership mixes several series together, newest upload first - no
+  // per-series numbering/chunking makes sense across them, so it's shown as
+  // one full list instead of paged "1-25"-style chips.
+  const membership = s.kind === 'membership';
+  const first = locked ? 1 : membership ? 1 : pageNum * PER_PAGE + 1;
+  const last = locked ? preview : membership ? s.episodes : Math.min(s.episodes, first + PER_PAGE - 1);
   const numbers = advance ? advanceEpisodeNumbers(s) : range(first, last);
 
   return (
@@ -228,15 +235,23 @@ function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
           <T w={600} s={15.5} c={s.accent}>Full series unlocked</T>
         </View>
       ) : null}
-      <HRow gap={8} style={{ marginBottom: 8 }}>
-        {hasAdvance ? <Chip label="Advance episodes" icon="clock" on={advance} onPress={() => setPage('advance')} /> : null}
-        {range(0, Math.ceil(s.episodes / PER_PAGE) - 1).map((i) => (
-          <Chip key={i} label={`${i * PER_PAGE + 1}–${Math.min(s.episodes, (i + 1) * PER_PAGE)}`} on={!advance && i === page} onPress={() => setPage(i)} disabled={locked && i !== 0} />
-        ))}
-      </HRow>
+      {!membership && (
+        <HRow gap={8} style={{ marginBottom: 8 }}>
+          {hasAdvance ? <Chip label="Advance episodes" icon="clock" on={advance} onPress={() => setPage('advance')} /> : null}
+          {range(0, Math.ceil(s.episodes / PER_PAGE) - 1).map((i) => (
+            <Chip key={i} label={`${i * PER_PAGE + 1}–${Math.min(s.episodes, (i + 1) * PER_PAGE)}`} on={!advance && i === page} onPress={() => setPage(i)} disabled={locked && i !== 0} />
+          ))}
+        </HRow>
+      )}
       {advance ? <T c={colors.mute} style={{ marginHorizontal: 20, marginVertical: 6 }}>Listen before everyone else. One comes out each day.</T> : null}
       {numbers.map((n, i) => (
-        <EpisodeRow key={n} s={s} n={n} rise={fresh ? i : undefined} />
+        <EpisodeRow
+          key={n}
+          s={s}
+          n={n}
+          rise={fresh ? i : undefined}
+          sub={membership ? `${episodeSeriesTitle(s, n) || 'Unknown series'} • ${episodeDate(s, n)}` : undefined}
+        />
       ))}
       {locked ? <PaidCard s={s} next={preview + 1} /> : null}
     </>
@@ -245,11 +260,9 @@ function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
 
 function About({ s }: { s: Series }) {
   const rows = [
-    ['Narrator', s.narrator],
     ['Language', 'Telugu'],
     ['Genre', s.genre],
     ['Free episodes', `1 to ${config.freeEpisodes}`],
-    ['Single episode', `${config.episodePrice} coins`],
   ];
   if (hasAdvanceEpisodes(s)) rows.push(['Advance episode', `${config.advancePrice} coins`]);
   if (s.fullPrice) rows.push(['Full series', `${s.fullPrice} coins`]);

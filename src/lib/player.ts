@@ -4,7 +4,7 @@ import { coverArtworkUri } from '@/data/images';
 import { episodeSeconds, episodeTitle, getSeries, lastEpisode } from '@/data/series';
 
 import { isRealSeries, loadEpisodes, realEpisodes, realStreamUrl, trackView } from './catalog';
-import { cacheAhead } from './downloads';
+import { cacheAhead, cachedUri } from './downloads';
 import { engine } from './engine';
 import { initNotifications } from './notifications';
 import { isOpen, openPlayer, openSheet, toast, useData } from './store';
@@ -106,18 +106,30 @@ export function play(id: string, n: number, from?: number) {
   lastTap = Date.now();
   usePlayback.setState({ now: { id, n }, direction, playing: true, time: at * duration, duration });
   saveProgress();
-  const realEpisode = isRealSeries(id) ? realEpisodes(id)?.[n - 1] : undefined;
-  const source = realEpisode ? realStreamUrl(realEpisode.id) : (s.audio?.(n) ?? SAMPLE);
   // Android 13+ hides the playback notification (though not the lock screen widget) without this -
   // asked here too, not just after login, since a sample episode can play before that.
   void initNotifications();
-  engine.load({ source, title: episodeTitle(s, n), artist: s.narrator ? `${s.name} · ${s.narrator}` : s.name, artwork: coverArtworkUri(id) });
   engine.setSpeed(usePlayback.getState().speed);
-  engine.play();
-  if (realEpisode) {
-    trackView(realEpisode.id);
-    cacheAhead(realEpisode.id, realEpisodes(id)?.[n]?.id);
+
+  const realEpisode = isRealSeries(id) ? realEpisodes(id)?.[n - 1] : undefined;
+  const meta = { title: episodeTitle(s, n), artist: s.narrator ? `${s.name} · ${s.narrator}` : s.name, artwork: coverArtworkUri(id) };
+
+  if (!realEpisode) {
+    engine.load({ source: s.audio?.(n) ?? SAMPLE, ...meta });
+    engine.play();
+    return;
   }
+  trackView(realEpisode.id);
+  cacheAhead(realEpisode.id, realEpisodes(id)?.[n]?.id);
+  // A fully-downloaded episode plays from its local copy instead of always
+  // streaming - this is also what makes resuming after a pause instant
+  // instead of re-buffering from the network every time.
+  cachedUri(realEpisode.id).then((local) => {
+    const latest = usePlayback.getState().now;
+    if (latest?.id !== id || latest.n !== n) return; // moved on before this resolved
+    engine.load({ source: local ?? realStreamUrl(realEpisode.id), ...meta });
+    engine.play();
+  });
 }
 
 export function pause() {
