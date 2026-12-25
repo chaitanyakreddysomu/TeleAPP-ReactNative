@@ -23,6 +23,11 @@ const TABS = ['Episodes', 'About', 'Similar'] as const;
 type Tab = (typeof TABS)[number];
 const HEAD = 452;
 const PER_PAGE = 25;
+// A membership mixes several series together, newest upload first - chunked
+// by position like a normal series' pills, but labelled with the upload date
+// range each chunk covers instead of a meaningless cross-series episode
+// number (same chunk size as the web app's equivalent dropdown).
+const MEMBERSHIP_PAGE = 100;
 const TABS_HEIGHT = 46;
 
 export default function SeriesPage() {
@@ -209,7 +214,7 @@ function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
   // only for the bundled sample series, and must not leak in across accounts
   // (e.g. a previous login's test purchase on the same phone).
   const full = useData((d) => (isRealSeries(s.id) ? false : !!d.full[s.id]));
-  const preview = useData((d) => previewCount(d, s.id));
+  const rawPreview = useData((d) => previewCount(d, s.id));
   const [page, setPage] = useState<number | 'advance'>(0);
   // Paid, not-yet-unlocked series: page chips past the first stay visible (so
   // the series' shape is still obvious) but can't be tapped, since there's
@@ -220,12 +225,30 @@ function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
   const advance = page === 'advance';
   const pageNum = typeof page === 'number' ? page : 0;
   // A membership mixes several series together, newest upload first - no
-  // per-series numbering/chunking makes sense across them, so it's shown as
-  // one full list instead of paged "1-25"-style chips.
+  // per-series episode numbering makes sense across them, so its pills are
+  // chunked by position and labelled with dates instead of episode numbers.
   const membership = s.kind === 'membership';
-  const first = locked ? 1 : membership ? 1 : pageNum * PER_PAGE + 1;
-  const last = locked ? preview : membership ? s.episodes : Math.min(s.episodes, first + PER_PAGE - 1);
+  // A membership has 0 free preview (matches the server's freePreviewCount) -
+  // previewCount() doesn't know that, so a locked membership would otherwise
+  // render config.paidPreviewEpisodes placeholder rows the server never sent,
+  // falling back to dummy sample titles/durations with no real date.
+  const preview = membership ? 0 : rawPreview;
+  const first = locked ? 1 : membership ? pageNum * MEMBERSHIP_PAGE + 1 : pageNum * PER_PAGE + 1;
+  const last = locked
+    ? preview
+    : membership
+    ? Math.min(s.episodes, first + MEMBERSHIP_PAGE - 1)
+    : Math.min(s.episodes, first + PER_PAGE - 1);
   const numbers = advance ? advanceEpisodeNumbers(s) : range(first, last);
+  const membershipPages = Math.ceil(s.episodes / MEMBERSHIP_PAGE);
+  const membershipPageLabel = (i: number) => {
+    const start = i * MEMBERSHIP_PAGE + 1;
+    const end = Math.min(s.episodes, (i + 1) * MEMBERSHIP_PAGE);
+    const a = episodeDate(s, start);
+    const b = episodeDate(s, end);
+    const dateLabel = a === b ? a : `${a} - ${b}`;
+    return `${start}-${end} · ${dateLabel}`;
+  };
 
   return (
     <>
@@ -235,14 +258,22 @@ function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
           <T w={600} s={15.5} c={s.accent}>Full series unlocked</T>
         </View>
       ) : null}
-      {!membership && (
-        <HRow gap={8} style={{ marginBottom: 8 }}>
-          {hasAdvance ? <Chip label="Advance episodes" icon="clock" on={advance} onPress={() => setPage('advance')} /> : null}
-          {range(0, Math.ceil(s.episodes / PER_PAGE) - 1).map((i) => (
-            <Chip key={i} label={`${i * PER_PAGE + 1}–${Math.min(s.episodes, (i + 1) * PER_PAGE)}`} on={!advance && i === page} onPress={() => setPage(i)} disabled={locked && i !== 0} />
-          ))}
-        </HRow>
-      )}
+      {membership
+        ? !locked && membershipPages > 1 && (
+            <HRow gap={8} style={{ marginBottom: 8 }}>
+              {range(0, membershipPages - 1).map((i) => (
+                <Chip key={i} label={membershipPageLabel(i)} on={i === pageNum} onPress={() => setPage(i)} />
+              ))}
+            </HRow>
+          )
+        : (
+          <HRow gap={8} style={{ marginBottom: 8 }}>
+            {hasAdvance ? <Chip label="Advance episodes" icon="clock" on={advance} onPress={() => setPage('advance')} /> : null}
+            {range(0, Math.ceil(s.episodes / PER_PAGE) - 1).map((i) => (
+              <Chip key={i} label={`${i * PER_PAGE + 1}–${Math.min(s.episodes, (i + 1) * PER_PAGE)}`} on={!advance && i === page} onPress={() => setPage(i)} disabled={locked && i !== 0} />
+            ))}
+          </HRow>
+        )}
       {advance ? <T c={colors.mute} style={{ marginHorizontal: 20, marginVertical: 6 }}>Listen before everyone else. One comes out each day.</T> : null}
       {numbers.map((n, i) => (
         <EpisodeRow
