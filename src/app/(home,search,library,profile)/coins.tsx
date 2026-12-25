@@ -7,6 +7,8 @@ import { openSheet, toast, useData, useUi } from '@/lib/store';
 import { colors, noOutline } from '@/theme';
 
 const setPack = (pack: number) => useUi.setState({ pack });
+const MIN_COINS = 25;
+const MAX_COINS = 2000;
 
 export default function Coins() {
   const pack = useUi((u) => u.pack);
@@ -43,7 +45,12 @@ export default function Coins() {
         bg={colors.brand}
         color="#02151f"
         style={{ marginHorizontal: 20 }}
-        onPress={() => (pack > 0 ? openSheet({ type: 'pay', amount: pack }) : toast('Enter an amount first'))}
+        onPress={() => {
+          if (!pack) return toast('Enter an amount first');
+          if (pack < MIN_COINS) return toast(`Minimum amount is ${MIN_COINS} coins`);
+          if (pack > MAX_COINS) return toast(`Maximum amount is ${MAX_COINS} coins`);
+          openSheet({ type: 'pay', amount: pack });
+        }}
       />
       <T w={650} s={21} style={{ marginHorizontal: 20, marginTop: 30 }}>Coin activity</T>
       <ActivityList items={activity} />
