@@ -68,7 +68,7 @@ export function Hero({ active }: { active: boolean }) {
       <LinearGradient colors={[alpha(colors.bg, 0), colors.bg, colors.bg]} locations={[0.42, 0.87, 1]} style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]} />
       <View style={h.content}>
         <Pressable onPress={() => openSeries(s.id)} accessibilityRole="button" accessibilityLabel={`Open ${s.name}`} style={h.openHit} />
-        <T w={500} c="#ffffffc9">{`${s.genre} · ${s.episodes} episodes`}</T>
+        <T w={500} c="#ffffffc9">{`${s.genre ? `${s.genre} · ` : ''}${s.episodes} episodes`}</T>
         <View style={h.actions}>
           <Btn label="Play" onPress={() => resumeSeries(s.id)} icon={<Solid name="play" size={19} color={colors.dark} />} />
           <Round label="Favourite" onPress={() => toast(useData.getState().toggleSaved(s.id) ? 'Added to Favourites' : 'Removed from Favourites')}>

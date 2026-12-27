@@ -6,7 +6,7 @@ import { getArt } from '@/data/images';
 import { useGetSeries } from '@/data/series';
 import { api } from '@/lib/api';
 import { useAppConfig } from '@/lib/catalog';
-import { openSeries } from '@/lib/nav';
+import { openRefer, openSeries } from '@/lib/nav';
 import { colors, useSpace } from '@/theme';
 
 import { Icon } from './Icon';
@@ -40,13 +40,14 @@ export function TopPopup() {
   // popup saved before this option existed.
   const action = popup.action || (popup.seriesId ? 'series' : 'none');
   const series = action === 'series' && popup.seriesId ? getSeries(popup.seriesId) : null;
-  const canTap = action === 'series' ? !!series : action === 'link' ? !!popup.link : false;
+  const canTap = action === 'series' ? !!series : action === 'link' ? !!popup.link : action === 'referrals';
 
   const close = () => setDismissed(true);
   const openFromPopup = () => {
     close();
     if (action === 'series' && popup.seriesId) openSeries(popup.seriesId);
     else if (action === 'link' && popup.link) void Linking.openURL(popup.link);
+    else if (action === 'referrals') openRefer();
   };
 
   return (
@@ -73,7 +74,7 @@ export function TopPopup() {
                 </T>
               )}
               <Tap onPress={canTap ? openFromPopup : close} style={s.btn}>
-                <T w={700} s={13} c="#fff">{popup.buttonLabel || (series ? `Open ${series.name}` : canTap ? 'Open' : 'OK')}</T>
+                <T w={700} s={13} c="#fff">{popup.buttonLabel || (series ? `Open ${series.name}` : action === 'referrals' ? 'View referrals' : canTap ? 'Open' : 'OK')}</T>
               </Tap>
             </View>
           </View>

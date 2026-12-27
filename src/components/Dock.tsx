@@ -8,7 +8,7 @@ import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withSp
 import Svg, { Circle } from 'react-native-svg';
 
 import { getCover } from '@/data/images';
-import { episodeTitle, useSeries } from '@/data/series';
+import { episodeCoverOverride, episodeTitle, useSeries } from '@/data/series';
 import { isRealSeries } from '@/lib/catalog';
 import { once, riseIn } from '@/lib/motion';
 import { closeMini, skipEpisode, skipSeconds, togglePlay, usePlayback } from '@/lib/player';
@@ -123,7 +123,7 @@ function MiniBar({ id, n }: { id: string; n: number }) {
       <Animated.View style={moving} accessibilityActions={[{ name: 'escape', label: 'Close player' }]} onAccessibilityAction={closeMini}>
         <Animated.View style={[d.mini, { backgroundColor: mix(s.deep, '#23262d', 70) }, once(riseIn, 320)]}>
           <Tap onPress={openPlayer} shrink={0.98} accessibilityLabel="Open player" style={d.miniOpen}>
-            <Image source={getCover(s.id)} style={{ width: 48, height: 48, borderRadius: 24 }} />
+            <Image source={episodeCoverOverride(s, n) ?? getCover(s.id)} style={{ width: 48, height: 48, borderRadius: 24 }} />
             <View style={{ flex: 1 }}>
               <T w={650} s={15.5} lh={1.2} one>{isRealSeries(s.id) ? episodeTitle(s, n) : `Ep ${n} · ${episodeTitle(s, n)}`}</T>
               <T s={13} lh={1.25} one c="#ffffffb5">{s.name}</T>

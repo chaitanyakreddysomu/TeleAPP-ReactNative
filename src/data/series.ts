@@ -1,5 +1,5 @@
 import { config } from '@/config';
-import { allRealSeries, episodeDisplayTitle, isAdvanceEpisode, isRealSeries, realEpisodes, realSeries, useAllSeries } from '@/lib/catalog';
+import { allRealSeries, episodeDisplayTitle, episodeImageUri, isAdvanceEpisode, isRealSeries, realEpisodes, realSeries, useAllSeries } from '@/lib/catalog';
 
 export type Genre = 'Fantasy' | 'Drama' | 'Romance' | 'System' | 'Horror' | 'Thriller';
 
@@ -7,7 +7,8 @@ export type Series = {
   id: string;
   telugu: string;
   name: string;
-  genre: Genre;
+  /** Null for a real series the admin never set a genre for - never a made-up value (see adaptPlaylist). */
+  genre: Genre | string | null;
   plays: string;
   episodes: number;
   /** Main colour used on buttons and highlights for this series. */
@@ -101,6 +102,15 @@ export const episodeSeconds = (s: Series, n: number) => {
 };
 /** Which series a membership episode actually belongs to (null for a normal series). */
 export const episodeSeriesTitle = (s: Series, n: number) => (s.kind === 'membership' ? realEpisodes(s.id)?.[n - 1]?.seriesTitle || null : null);
+/**
+ * A membership mixes several series together - every episode should show its
+ * own source series' cover, not the membership playlist's own (which would
+ * otherwise be the same picture for every row, mini player and full player).
+ * Undefined for a normal series, or before that episode's own image loads -
+ * callers should fall back to getCover(s.id)/getArt(s.id) in that case.
+ */
+export const episodeCoverOverride = (s: Series, n: number) =>
+  s.kind === 'membership' ? episodeImageUri(realEpisodes(s.id)?.[n - 1]) : undefined;
 /** "3 Jan" - shown instead of a meaningless cross-series episode number for a membership. */
 export const episodeDate = (s: Series, n: number) => {
   const iso = realEpisodes(s.id)?.[n - 1]?.created_at;

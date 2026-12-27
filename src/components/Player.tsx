@@ -8,7 +8,7 @@ import Animated, { useAnimatedStyle, type CSSAnimationKeyframes } from 'react-na
 import Svg, { Path } from 'react-native-svg';
 
 import { getCover } from '@/data/images';
-import { episodeTitle, isAdvance, useGetSeries } from '@/data/series';
+import { episodeCoverOverride, episodeTitle, isAdvance, useGetSeries } from '@/data/series';
 import { ease, once } from '@/lib/motion';
 import { clock, seekTo, skipEpisode, togglePlay, usePlayback } from '@/lib/player';
 import { closePlayer, openSheet, toast, useData, useUi } from '@/lib/store';
@@ -85,7 +85,11 @@ function Content({ id, n }: { id: string; n: number }) {
             <Turn id={id} n={n} distance={width} style={{ width: cover, height: cover }}>
               {(e) => (
                 <View style={{ borderRadius: 24, boxShadow: '0 30px 50px -16px #000c' }}>
-                  <Image source={getCover(e.id)} style={{ width: cover, height: cover, borderRadius: 24 }} accessibilityLabel={getSeries(e.id).name} />
+                  <Image
+                    source={episodeCoverOverride(getSeries(e.id), e.n) ?? getCover(e.id)}
+                    style={{ width: cover, height: cover, borderRadius: 24 }}
+                    accessibilityLabel={getSeries(e.id).name}
+                  />
                 </View>
               )}
             </Turn>

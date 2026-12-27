@@ -106,7 +106,7 @@ export default function SeriesPage() {
               <T w={800} s={30} lh={1.15} style={{ textAlign: 'center' }}>{s.name}</T>
             )}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 }}>
-              <T w={500} c="#ffffffc9">{`${s.name} · ${s.genre}${s.isPaid || s.fullPrice ? ' ·' : ''}`}</T>
+              <T w={500} c="#ffffffc9">{`${s.name}${s.genre ? ` · ${s.genre}` : ''}${s.isPaid || s.fullPrice ? ' ·' : ''}`}</T>
               {s.isPaid || s.fullPrice ? (
                 <>
                   <Solid name="crown" size={15} color={colors.coin} />
@@ -292,7 +292,7 @@ function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
 function About({ s }: { s: Series }) {
   const rows = [
     ['Language', 'Telugu'],
-    ['Genre', s.genre],
+    ...(s.genre ? [['Genre', s.genre]] : []),
     ['Free episodes', `1 to ${config.freeEpisodes}`],
   ];
   if (hasAdvanceEpisodes(s)) rows.push(['Advance episode', `${config.advancePrice} coins`]);

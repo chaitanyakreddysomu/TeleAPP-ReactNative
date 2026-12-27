@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Sparkles } from 'lucide-react-native';
@@ -25,7 +25,12 @@ export default function Home() {
   const all = useAllSeries();
   const loading = useCatalog((c) => c.loadingPlaylists);
   const checked = useCatalog((c) => c.episodesChecked);
-  const lists = getLists(all);
+  // getLists sorts/filters the whole catalog (including an O(series x
+  // episodes) scan for "advance episodes") - recomputing it on every render
+  // (e.g. the scroll handler's setAtTop, throttled but still up to ~10/sec)
+  // instead of only when the catalog actually changes was a real stutter
+  // source while scrolling Home.
+  const lists = useMemo(() => getLists(all), [all]);
 
   return (
     <ScrollView

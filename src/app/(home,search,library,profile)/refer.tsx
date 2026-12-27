@@ -1,14 +1,23 @@
 import * as Clipboard from 'expo-clipboard';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { BackButton, Btn, Page, T } from '@/components/kit';
+import { BackButton, Btn, Page, T, Tap } from '@/components/kit';
 import { ActivityList } from '@/components/wallet';
 import { config } from '@/config';
+import { api } from '@/lib/api';
 import { toast, useData } from '@/lib/store';
 import { colors } from '@/theme';
 
 const PREFIX = 'Referral: ';
+
+type Milestone = { id: number; referrals: number; bonusCoins: number };
+type ReferralInfo = {
+  referralCount: number;
+  milestones: Milestone[];
+  claimedMilestoneIds: number[];
+};
 
 export default function Refer() {
   const activity = useData((d) => d.activity);
@@ -18,6 +27,39 @@ export default function Refer() {
     await Clipboard.setStringAsync(referralLink);
     toast('Link copied');
   };
+
+  const [info, setInfo] = useState<ReferralInfo | null>(null);
+  const [claimedIds, setClaimedIds] = useState<Set<number>>(new Set());
+  const [claimingId, setClaimingId] = useState<number | null>(null);
+
+  useEffect(() => {
+    api('/api/referral-info').then((data: ReferralInfo) => {
+      setInfo(data);
+      setClaimedIds(new Set(data.claimedMilestoneIds || []));
+    }).catch(() => {});
+  }, []);
+
+  async function claim(milestone: Milestone) {
+    setClaimingId(milestone.id);
+    try {
+      const res = await api('/api/claim-referral-milestone', {
+        method: 'POST',
+        body: JSON.stringify({ milestoneId: milestone.id }),
+      });
+      if (res.ok && res.awarded) {
+        setClaimedIds((prev) => new Set(prev).add(milestone.id));
+        toast(`Your coins claim for referral is successful - you got ${res.coins} coins.`);
+        void useData.getState().syncCoins();
+      } else if (!res.ok) {
+        toast('Not reached yet - keep sharing your link.');
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not claim');
+    } finally {
+      setClaimingId(null);
+    }
+  }
+
   return (
     <Page>
       <BackButton />
@@ -34,8 +76,46 @@ export default function Refer() {
         <Stat value={friends.length} label={friends.length === 1 ? 'Friend joined' : 'Friends joined'} />
         <Stat value={friends.reduce((sum, a) => sum + a.coins, 0)} label="Coins earned" />
       </View>
+      {info?.milestones?.length ? (
+        <View style={{ marginHorizontal: 20, marginTop: 14, gap: 10 }}>
+          {info.milestones.map((m) => (
+            <MilestoneCard
+              key={m.id}
+              milestone={m}
+              referralCount={info.referralCount}
+              claimed={claimedIds.has(m.id)}
+              claiming={claimingId === m.id}
+              onClaim={() => claim(m)}
+            />
+          ))}
+        </View>
+      ) : null}
       {friends.length ? <ActivityList items={friends} /> : null}
     </Page>
+  );
+}
+
+function MilestoneCard({
+  milestone, referralCount, claimed, claiming, onClaim,
+}: { milestone: Milestone; referralCount: number; claimed: boolean; claiming: boolean; onClaim: () => void }) {
+  const reached = referralCount >= milestone.referrals;
+  const pct = Math.min(100, (referralCount / milestone.referrals) * 100);
+  const disabled = claimed || !reached || claiming;
+  return (
+    <View style={r.milestone}>
+      <T w={700} s={14}>{`\u{1F381} Refer ${milestone.referrals}, earn ${milestone.bonusCoins} bonus coins`}</T>
+      <View style={r.track}>
+        <View style={[r.fill, { width: `${pct}%` }]} />
+      </View>
+      <T w={500} s={12.5} c={colors.mute} style={{ marginTop: 4 }}>{`${Math.min(referralCount, milestone.referrals)} / ${milestone.referrals}`}</T>
+      <Tap
+        onPress={disabled ? undefined : onClaim}
+        disabled={disabled}
+        style={[r.claimBtn, disabled && !claimed && { opacity: 0.5 }, claimed && { opacity: 0.7 }]}
+      >
+        <T w={700} s={13} c="#02151f">{claimed ? 'Claimed' : claiming ? 'Claiming…' : `Claim ${milestone.bonusCoins} coins`}</T>
+      </Tap>
+    </View>
   );
 }
 
@@ -66,4 +146,8 @@ const r = StyleSheet.create({
   gift: { position: 'absolute', right: -22, bottom: -24, pointerEvents: 'none' },
   link: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, marginTop: 14, padding: 8, paddingLeft: 18, borderRadius: 20, backgroundColor: colors.surface },
   stat: { flex: 1, borderRadius: 22, paddingTop: 18, paddingBottom: 14, paddingHorizontal: 18, backgroundColor: colors.surface },
+  milestone: { borderRadius: 18, padding: 14, backgroundColor: colors.surface },
+  track: { height: 8, borderRadius: 4, backgroundColor: '#ffffff1f', overflow: 'hidden', marginTop: 10 },
+  fill: { height: 8, borderRadius: 4, backgroundColor: colors.brand },
+  claimBtn: { marginTop: 10, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brand },
 });

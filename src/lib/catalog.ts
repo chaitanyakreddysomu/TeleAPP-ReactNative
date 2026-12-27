@@ -1,7 +1,7 @@
 import { getColors } from 'react-native-image-colors';
 import { create } from 'zustand';
 
-import type { Genre, Series } from '@/data/series';
+import type { Series } from '@/data/series';
 
 import { API_BASE, api, streamUrl as apiStreamUrl } from './api';
 import { coverTheme, NOT_FOUND } from './coverColor';
@@ -30,11 +30,12 @@ export type RealEpisode = {
   beyondPreview?: boolean;
   /** Only set for a membership playlist's episodes - which series this one is actually from (see episodes.js). */
   seriesTitle?: string | null;
+  /** Only set for a membership playlist's episodes - that source series' own cover, not the membership playlist's (see episodes.js). A relative /api/... path, same shape as realImageUrl(). */
+  seriesImageUrl?: string | null;
 };
 
 type SeriesGate = { locked: boolean; price: number; total: number; advanced: number; remaining: number; coins: number } | null;
 
-const GENRES: Genre[] = ['Fantasy', 'Drama', 'Romance', 'System', 'Horror', 'Thriller'];
 const PALETTE: { accent: string; deep: string }[] = [
   { accent: '#ff8438', deep: '#2a0f0a' },
   { accent: '#ee6fb0', deep: '#290a23' },
@@ -56,10 +57,6 @@ function hash(id: string) {
 function paletteFor(id: string) {
   return PALETTE[hash(id) % PALETTE.length];
 }
-function safeGenre(g: string | null | undefined, id: string): Genre {
-  return (GENRES as string[]).includes(g || '') ? (g as Genre) : GENRES[hash(id) % GENRES.length];
-}
-
 const coverThemes = new Map<string, { accent: string; deep: string }>();
 
 /** Reads a series' colours from its own cover. Needs a native module, so it only runs in a real build, not in Expo Go. */
@@ -114,7 +111,31 @@ type CatalogState = {
   episodesChecked: boolean;
 };
 export const useCatalog = create<CatalogState>(() => ({ all: [], loadingPlaylists: false, episodesChecked: false }));
-const bump = () => useCatalog.setState({ all: [...seriesById.values()] });
+// loadAllEpisodes resolves one series' episodes at a time (each a separate
+// network round trip), each calling this - with dozens/hundreds of series
+// that was dozens/hundreds of separate "all series changed" notifications
+// spread over the whole startup load, each one re-running every screen that
+// reads useAllSeries()/getLists() (a sort + several O(series x episodes)
+// filters) even while that screen isn't visible yet. Trailing-edge throttling
+// turns that into a handful of notifications instead of one per series.
+const BUMP_INTERVAL_MS = 200;
+let bumpTimer: ReturnType<typeof setTimeout> | null = null;
+const bump = () => {
+  if (bumpTimer) return;
+  bumpTimer = setTimeout(() => {
+    bumpTimer = null;
+    useCatalog.setState({ all: [...seriesById.values()] });
+  }, BUMP_INTERVAL_MS);
+};
+// For a single latency-sensitive change (the initial list arriving, a just-completed
+// purchase) - skips the throttle window instead of making that one change wait.
+const bumpNow = () => {
+  if (bumpTimer) {
+    clearTimeout(bumpTimer);
+    bumpTimer = null;
+  }
+  useCatalog.setState({ all: [...seriesById.values()] });
+};
 /**
  * All series from the server. Screens must use this (or useGetSeries in data/series.ts) instead of
  * allRealSeries(): the React Compiler keeps the first result of a plain function call, so a screen
@@ -128,7 +149,10 @@ function adaptPlaylist(p: ApiPlaylist): Series {
     id: p.id,
     telugu: p.title,
     name: p.title,
-    genre: safeGenre(p.genre, p.id),
+    // Never a made-up value - the admin either set a real genre for this
+    // series or didn't, and screens showing it (Hero, series page) already
+    // handle a null one instead of lying with an unrelated fixed-list genre.
+    genre: p.genre || null,
     plays: formatPlays(p.views ?? 0),
     views: p.views ?? 0,
     episodes: p.episodeCount ?? 0,
@@ -152,7 +176,7 @@ export type PopupConfig = {
   message: string;
   buttonLabel: string;
   /** What tapping it does - missing on a popup saved before this existed, which falls back to 'series' if it has a seriesId. */
-  action?: 'none' | 'series' | 'link';
+  action?: 'none' | 'series' | 'link' | 'referrals';
   seriesId: string | null;
   link?: string;
   milestoneIndex: number | string | null;
@@ -217,7 +241,7 @@ export async function loadPlaylists() {
     }
   } finally {
     useCatalog.setState({ loadingPlaylists: false });
-    bump();
+    bumpNow();
   }
   void loadAllEpisodes();
 }
@@ -236,7 +260,10 @@ async function loadAllEpisodes() {
 }
 
 function episodeDisplayTitle(e: RealEpisode) {
-  return e.title || e.file_name.replace(/\.[^.]+$/, '');
+  // file_name is the real upload, always named deliberately (see the
+  // filename convention) - title is only a fallback for the rare episode
+  // that somehow has no file name at all.
+  return e.file_name ? e.file_name.replace(/\.[^.]+$/, '') : e.title || '';
 }
 
 export function loadEpisodes(seriesId: string, force = false): Promise<void> {
@@ -276,7 +303,7 @@ export function loadEpisodes(seriesId: string, force = false): Promise<void> {
 export function markBought(id: string) {
   const s = seriesById.get(id);
   if (s) seriesById.set(id, { ...s, fullPrice: undefined });
-  bump();
+  bumpNow();
 }
 
 export const isRealSeries = (id: string) => seriesById.has(id);
@@ -287,6 +314,12 @@ export const realEpisodes = (id: string) => episodesById.get(id);
 export const isAdvanceEpisode = (e: RealEpisode) => !!(e.advanced || e.is_paid);
 export const realSeriesGate = (id: string) => gateById.get(id) ?? null;
 export const realImageUrl = (id: string) => imageUrlById.get(id);
+/** A membership episode's own source-series cover (see episodes.js) - same shape realImageUrl()'s callers already expect, so it can drop straight into an Image source. */
+export const episodeImageUri = (e: RealEpisode | undefined): { uri: string } | undefined => {
+  if (!e?.seriesImageUrl) return undefined;
+  const url = e.seriesImageUrl.startsWith('http') ? e.seriesImageUrl : `${API_BASE}${e.seriesImageUrl}`;
+  return { uri: url };
+};
 export { episodeDisplayTitle };
 
 /** Real streaming URL for a real episode id (see src/lib/api.ts's streamUrl). */

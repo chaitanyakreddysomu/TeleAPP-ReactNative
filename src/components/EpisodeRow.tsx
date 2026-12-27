@@ -6,7 +6,7 @@ import Animated, { type CSSAnimationKeyframes } from 'react-native-reanimated';
 
 import { config } from '@/config';
 import { getCover } from '@/data/images';
-import { episodePrice, episodeSeconds, episodeTitle, isAdvance, releaseDay, type Series } from '@/data/series';
+import { episodeCoverOverride, episodePrice, episodeSeconds, episodeTitle, isAdvance, releaseDay, type Series } from '@/data/series';
 import { isRealSeries } from '@/lib/catalog';
 import { openEpisode, usePlayback } from '@/lib/player';
 import { isOpen, useData } from '@/lib/store';
@@ -53,7 +53,12 @@ export function EpisodeRow({ s, n, note, sub, right, rise: order, onOpen }: Prop
   const open = useData((d) => isOpen(d, s.id, n));
   const done = useData((d) => d.progress.find((x) => x.id === s.id && x.n === n)?.p ?? 0);
   const now = usePlayback((p) => p.now?.id === s.id && p.now.n === n);
-  const playing = usePlayback((p) => p.playing);
+  // A plain `usePlayback((p) => p.playing)` here would re-render every
+  // mounted row (there can be dozens on screen) on every single play/pause
+  // tap, since that selector's return value changes for all of them at once.
+  // Gating it on `now` first means every row except the one actually playing
+  // keeps returning `false` before and after, so zustand bails out for them.
+  const playingHere = usePlayback((p) => !!p.now && p.now.id === s.id && p.now.n === n && p.playing);
   const play = () => {
     onOpen?.();
     openEpisode(s.id, n);
@@ -64,7 +69,7 @@ export function EpisodeRow({ s, n, note, sub, right, rise: order, onOpen }: Prop
       <Tap onPress={play} shrink={0.98} style={r.go} accessibilityLabel={`${open ? 'Play' : 'Unlock'} ${s.name}, episode ${n}, ${episodeTitle(s, n)}`}>
         <View style={r.thumb}>
           <View style={[StyleSheet.absoluteFill, !open && dim]}>
-            <Image source={getCover(s.id)} style={{ width: 58, height: 58 }} />
+            <Image source={episodeCoverOverride(s, n) ?? getCover(s.id)} style={{ width: 58, height: 58 }} />
           </View>
           {now || !open ? <View style={r.shade}>{now ? <Bars /> : <Solid name="lock" />}</View> : null}
         </View>
@@ -90,8 +95,8 @@ export function EpisodeRow({ s, n, note, sub, right, rise: order, onOpen }: Prop
       {right !== undefined ? (
         right
       ) : open ? (
-        <Tap style={r.side} accessibilityLabel={now && playing ? 'Pause' : 'Play'} onPress={play}>
-          {now && playing ? (
+        <Tap style={r.side} accessibilityLabel={playingHere ? 'Pause' : 'Play'} onPress={play}>
+          {playingHere ? (
             <Pause size={26} color={s.accent} fill={s.accent} />
           ) : (
             <Play size={26} color={now ? s.accent : colors.ink} fill={now ? s.accent : colors.ink} />

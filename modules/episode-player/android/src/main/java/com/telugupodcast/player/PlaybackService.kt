@@ -37,7 +37,10 @@ class PlaybackService : MediaSessionService() {
 
   override fun onCreate() {
     super.onCreate()
-    setMediaNotificationProvider(EpisodeNotification(this))
+    // Without this, the notification/lock-screen small icon (the one next to the
+    // track title, where Spotify shows its logo) falls back to media3's own
+    // default - a stylised play button, confusingly shown even while playing.
+    setMediaNotificationProvider(EpisodeNotification(this).apply { setSmallIcon(R.drawable.ic_notification) })
     session = MediaSession.Builder(this, Playback.player(this))
       .setId("episodes")
       .setCallback(Commands())
