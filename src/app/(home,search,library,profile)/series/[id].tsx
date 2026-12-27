@@ -259,10 +259,11 @@ function Episodes({ s, fresh }: { s: Series; fresh: boolean }) {
         </View>
       ) : null}
       {membership
-        ? !locked && membershipPages > 1 && (
+        ? !locked && (membershipPages > 1 || hasAdvance) && (
             <HRow gap={8} style={{ marginBottom: 8 }}>
+              {hasAdvance ? <Chip label="Advance episodes" icon="clock" on={advance} onPress={() => setPage('advance')} /> : null}
               {range(0, membershipPages - 1).map((i) => (
-                <Chip key={i} label={membershipPageLabel(i)} on={i === pageNum} onPress={() => setPage(i)} />
+                <Chip key={i} label={membershipPageLabel(i)} on={!advance && i === pageNum} onPress={() => setPage(i)} />
               ))}
             </HRow>
           )

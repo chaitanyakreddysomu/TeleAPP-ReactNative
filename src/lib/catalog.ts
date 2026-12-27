@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getColors } from 'react-native-image-colors';
 import { create } from 'zustand';
 
@@ -200,21 +201,45 @@ export const useAppConfig = create<AppConfigState>(() => ({
   loaded: false,
 }));
 
-/** The admin's app-wide customisation (hero picks, note banner, top popup) - public, works for guests too. */
+const APP_CONFIG_CACHE_KEY = 'tp-app-config-cache-v1';
+
+/**
+ * The admin's app-wide customisation (hero picks, note banner, top popup) - public, works
+ * for guests too. Applied to the live store at most once per app open, from whichever of
+ * cache/network resolves first - a DB edit only reaches a phone already running the app on
+ * its next restart, never live mid-session, and the network response only ever updates the
+ * on-disk cache for that next restart, not the state a session already started with.
+ */
 export async function loadAppConfig() {
+  let appliedFromCache = false;
+  try {
+    const cached = await AsyncStorage.getItem(APP_CONFIG_CACHE_KEY);
+    if (cached) {
+      applyAppConfig(JSON.parse(cached));
+      appliedFromCache = true;
+    }
+  } catch {
+    // Corrupt/unreadable cache - fall through to the network fetch below.
+  }
+
   try {
     const res = await api('/api/app-config?platform=app');
-    useAppConfig.setState({
-      heroIds: res.heroIds || [],
-      note: res.note || null,
-      popup: res.popup || null,
-      popupSeenToday: !!res.popupSeenToday,
-      milestone: res.milestone || null,
-      loaded: true,
-    });
+    void AsyncStorage.setItem(APP_CONFIG_CACHE_KEY, JSON.stringify(res)).catch(() => {});
+    if (!appliedFromCache) applyAppConfig(res);
   } catch {
-    useAppConfig.setState({ loaded: true });
+    if (!appliedFromCache) useAppConfig.setState({ loaded: true });
   }
+}
+
+function applyAppConfig(res: Record<string, unknown>) {
+  useAppConfig.setState({
+    heroIds: (res.heroIds as string[]) || [],
+    note: (res.note as NoteConfig) || null,
+    popup: (res.popup as PopupConfig) || null,
+    popupSeenToday: !!res.popupSeenToday,
+    milestone: (res.milestone as AppConfigState['milestone']) || null,
+    loaded: true,
+  });
 }
 
 export async function loadPlaylists() {
@@ -314,11 +339,28 @@ export const realEpisodes = (id: string) => episodesById.get(id);
 export const isAdvanceEpisode = (e: RealEpisode) => !!(e.advanced || e.is_paid);
 export const realSeriesGate = (id: string) => gateById.get(id) ?? null;
 export const realImageUrl = (id: string) => imageUrlById.get(id);
+
+const uriSourceCache = new Map<string, { uri: string }>();
+/**
+ * `{ uri }` object for an Image `source` prop, reused by url so repeated calls (every
+ * render, for every row) return the same reference instead of a fresh object literal each
+ * time - a new object each render defeats memo()/prop-equality checks up the tree and made
+ * expo-image treat every re-render as a changed source.
+ */
+export function uriSource(url: string | undefined): { uri: string } | undefined {
+  if (!url) return undefined;
+  let obj = uriSourceCache.get(url);
+  if (!obj) {
+    obj = { uri: url };
+    uriSourceCache.set(url, obj);
+  }
+  return obj;
+}
 /** A membership episode's own source-series cover (see episodes.js) - same shape realImageUrl()'s callers already expect, so it can drop straight into an Image source. */
 export const episodeImageUri = (e: RealEpisode | undefined): { uri: string } | undefined => {
   if (!e?.seriesImageUrl) return undefined;
   const url = e.seriesImageUrl.startsWith('http') ? e.seriesImageUrl : `${API_BASE}${e.seriesImageUrl}`;
-  return { uri: url };
+  return uriSource(url);
 };
 export { episodeDisplayTitle };
 

@@ -72,7 +72,7 @@ export function getLists(all: Series[]): Record<ListKey, { title: string; items:
   return {
     top: { title: 'Most played this week', items: [...all].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 9) },
     new: { title: 'New episodes daily', items: all.filter((s) => s.newDaily) },
-    advance: { title: 'Advance episodes', items: all.filter((s) => hasAdvanceEpisodes(s)) },
+    advance: { title: 'Advance episodes', items: all.filter((s) => s.kind !== 'membership' && hasAdvanceEpisodes(s)) },
     paid: { title: 'Premium series', items: all.filter((s) => s.isPaid || s.fullPrice) },
     done: { title: 'Completed series', items: all.filter((s) => s.completed) },
     all: { title: 'All series', items: all },

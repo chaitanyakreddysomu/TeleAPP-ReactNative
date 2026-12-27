@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Sparkles } from 'lucide-react-native';
@@ -44,16 +44,7 @@ export default function Home() {
       <Header top={top} />
       <ContinueListening />
       <MembershipRow all={all} />
-      <Section title={lists.top.title} onMore={() => openList('top')}>
-        <HRow>
-          {lists.top.items.map((s, i) => (
-            <Tap key={s.id} onPress={() => openSeries(s.id)} accessibilityLabel={`${i + 1}. ${s.name}`} style={{ width: 196, height: 138, paddingLeft: 58 }}>
-              <Image source={ranks[i]} style={h.rank} />
-              <Image source={getCover(s.id)} style={{ width: 138, height: 138, borderRadius: 14 }} />
-            </Tap>
-          ))}
-        </HRow>
-      </Section>
+      <TopRankedRow lists={lists} />
       <SeriesRow list="new" lists={lists} />
       <SeriesRow list="advance" lists={lists} empty={checked ? 'No advance episodes right now.' : 'Loading…'} />
       <SeriesRow list="paid" lists={lists} />
@@ -64,7 +55,7 @@ export default function Home() {
 }
 
 /** One row of covers. Without any series it shows the `empty` text, or nothing at all. */
-function SeriesRow({ list, lists, empty }: { list: ListKey; lists: ReturnType<typeof getLists>; empty?: string }) {
+const SeriesRow = memo(function SeriesRow({ list, lists, empty }: { list: ListKey; lists: ReturnType<typeof getLists>; empty?: string }) {
   const { title, items } = lists[list];
   if (!items.length && !empty) return null;
   return (
@@ -80,9 +71,26 @@ function SeriesRow({ list, lists, empty }: { list: ListKey; lists: ReturnType<ty
       )}
     </Section>
   );
-}
+});
 
-function Header({ top }: { top: number }) {
+/** The "Most played this week" ranked row - pulled out of Home's own render so it, like the
+ * other rows below, bails via memo() on Home's atTop-driven re-renders while scrolling. */
+const TopRankedRow = memo(function TopRankedRow({ lists }: { lists: ReturnType<typeof getLists> }) {
+  return (
+    <Section title={lists.top.title} onMore={() => openList('top')}>
+      <HRow>
+        {lists.top.items.map((s, i) => (
+          <Tap key={s.id} onPress={() => openSeries(s.id)} accessibilityLabel={`${i + 1}. ${s.name}`} style={{ width: 196, height: 138, paddingLeft: 58 }}>
+            <Image source={ranks[i]} style={h.rank} />
+            <Image source={getCover(s.id)} style={{ width: 138, height: 138, borderRadius: 14 }} />
+          </Tap>
+        ))}
+      </HRow>
+    </Section>
+  );
+});
+
+const Header = memo(function Header({ top }: { top: number }) {
   const coins = useData((d) => d.coins);
   const waiting = useData((d) => waitingTotal(d.waiting));
   const name = useData((d) => d.profileName) ?? config.user.name;
@@ -100,9 +108,9 @@ function Header({ top }: { top: number }) {
       </Tap>
     </View>
   );
-}
+});
 
-function ContinueListening() {
+const ContinueListening = memo(function ContinueListening() {
   const getSeries = useGetSeries();
   const progress = useData((d) => d.progress);
   if (!progress.length) return null;
@@ -127,11 +135,11 @@ function ContinueListening() {
       </HRow>
     </Section>
   );
-}
+});
 
 /** Like Continue Listening, but one full-width card per row - a membership
  * mixes several series together for the month, not just one series' progress. */
-function MembershipRow({ all }: { all: ReturnType<typeof useAllSeries> }) {
+const MembershipRow = memo(function MembershipRow({ all }: { all: ReturnType<typeof useAllSeries> }) {
   const memberships = all.filter((s) => s.kind === 'membership').slice(0, 2);
   if (!memberships.length) return null;
   return (
@@ -156,7 +164,7 @@ function MembershipRow({ all }: { all: ReturnType<typeof useAllSeries> }) {
       </View>
     </View>
   );
-}
+});
 
 const h = StyleSheet.create({
   header: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center', gap: 10 },
