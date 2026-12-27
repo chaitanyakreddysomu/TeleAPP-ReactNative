@@ -7,7 +7,7 @@ import { Sparkles } from 'lucide-react-native';
 
 import { HeaderLogo } from '@/components/HeaderLogo';
 import { Hero } from '@/components/Hero';
-import { Solid } from '@/components/Icon';
+import { Icon, Solid } from '@/components/Icon';
 import { Card, HRow, Section, T, Tap } from '@/components/kit';
 import { config } from '@/config';
 import { getCover, ranks } from '@/data/images';
@@ -54,17 +54,25 @@ export default function Home() {
   );
 }
 
+// Home used to mount every series' cover in every row up front - with a big
+// catalog that's a lot of images rendered (and decoded) at once for rows the
+// user may never scroll to. Capped at 10 per row plus a "Show more" tile
+// into the same full list "See all" already opens, like Spotify/Netflix do.
+const ROW_LIMIT = 10;
+
 /** One row of covers. Without any series it shows the `empty` text, or nothing at all. */
 const SeriesRow = memo(function SeriesRow({ list, lists, empty }: { list: ListKey; lists: ReturnType<typeof getLists>; empty?: string }) {
   const { title, items } = lists[list];
   if (!items.length && !empty) return null;
+  const visible = items.slice(0, ROW_LIMIT);
   return (
     <Section title={title} onMore={() => openList(list)}>
       {items.length ? (
         <HRow>
-          {items.map((s) => (
+          {visible.map((s) => (
             <Card key={s.id} s={s} />
           ))}
+          {items.length > ROW_LIMIT ? <ShowMoreCard onPress={() => openList(list)} /> : null}
         </HRow>
       ) : (
         <T c={colors.mute} style={{ paddingHorizontal: 20 }}>{empty}</T>
@@ -72,6 +80,17 @@ const SeriesRow = memo(function SeriesRow({ list, lists, empty }: { list: ListKe
     </Section>
   );
 });
+
+function ShowMoreCard({ onPress, width = 148 }: { onPress: () => void; width?: number }) {
+  return (
+    <Tap onPress={onPress} accessibilityLabel="Show more" style={{ width }}>
+      <View style={[h.showMore, { width, height: width }]}>
+        <Icon name="next" size={22} color={colors.mute} />
+      </View>
+      <T w={600} s={16} lh={1.2} one style={{ marginTop: 10 }}>Show more</T>
+    </Tap>
+  );
+}
 
 /** The "Most played this week" ranked row - pulled out of Home's own render so it, like the
  * other rows below, bails via memo() on Home's atTop-driven re-renders while scrolling. */
@@ -174,4 +193,5 @@ const h = StyleSheet.create({
   track: { height: 3, borderRadius: 2, backgroundColor: '#ffffff24', marginTop: 6, overflow: 'hidden' },
   membership: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.surface },
   membershipIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f3c34e21' },
+  showMore: { borderRadius: 14, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
 });
