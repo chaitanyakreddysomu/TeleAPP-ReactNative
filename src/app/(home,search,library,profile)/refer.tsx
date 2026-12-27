@@ -12,7 +12,7 @@ import { colors } from '@/theme';
 
 const PREFIX = 'Referral: ';
 
-type Milestone = { id: number; referrals: number; bonusCoins: number };
+type Milestone = { id: number; referrals: number; bonusCoins: number; progress: number };
 type ReferralInfo = {
   referralCount: number;
   milestones: Milestone[];
@@ -82,7 +82,6 @@ export default function Refer() {
             <MilestoneCard
               key={m.id}
               milestone={m}
-              referralCount={info.referralCount}
               claimed={claimedIds.has(m.id)}
               claiming={claimingId === m.id}
               onClaim={() => claim(m)}
@@ -96,10 +95,11 @@ export default function Refer() {
 }
 
 function MilestoneCard({
-  milestone, referralCount, claimed, claiming, onClaim,
-}: { milestone: Milestone; referralCount: number; claimed: boolean; claiming: boolean; onClaim: () => void }) {
-  const reached = referralCount >= milestone.referrals;
-  const pct = Math.min(100, (referralCount / milestone.referrals) * 100);
+  milestone, claimed, claiming, onClaim,
+}: { milestone: Milestone; claimed: boolean; claiming: boolean; onClaim: () => void }) {
+  const progress = milestone.progress || 0;
+  const reached = progress >= milestone.referrals;
+  const pct = Math.min(100, (progress / milestone.referrals) * 100);
   const disabled = claimed || !reached || claiming;
   return (
     <View style={r.milestone}>
@@ -107,7 +107,7 @@ function MilestoneCard({
       <View style={r.track}>
         <View style={[r.fill, { width: `${pct}%` }]} />
       </View>
-      <T w={500} s={12.5} c={colors.mute} style={{ marginTop: 4 }}>{`${Math.min(referralCount, milestone.referrals)} / ${milestone.referrals}`}</T>
+      <T w={500} s={12.5} c={colors.mute} style={{ marginTop: 4 }}>{`${Math.min(progress, milestone.referrals)} / ${milestone.referrals}`}</T>
       <Tap
         onPress={disabled ? undefined : onClaim}
         disabled={disabled}
