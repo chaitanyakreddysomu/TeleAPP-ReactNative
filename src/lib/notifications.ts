@@ -2,6 +2,8 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { runNotificationAction } from './nav';
+
 /*
  * Shows a system notification right now, from code already running in the
  * app - a purchase just completed, or (see lib/push.ts's onMessage) a
@@ -29,6 +31,23 @@ export async function initNotifications() {
   if (status !== 'granted') await Notifications.requestPermissionsAsync();
 }
 
-export function notifyLocal(title: string, body: string) {
-  Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: null }).catch(() => {});
+export function notifyLocal(title: string, body: string, data?: Record<string, unknown>) {
+  Notifications.scheduleNotificationAsync({ content: { title, body, data }, trigger: null }).catch(() => {});
+}
+
+/**
+ * Tapping a notification while the app is in the foreground goes through
+ * expo-notifications (see notifyLocal above, used by push.ts's onMessage for
+ * a foreground Firebase push) - a background/killed app's notification tap
+ * goes through Firebase's own onNotificationOpenedApp/getInitialNotification
+ * instead (see push.ts). Both run the same runNotificationAction on the same
+ * data payload, so that's the one place that decides what a tap actually does.
+ */
+let tapHandlingStarted = false;
+export function initNotificationTapHandling() {
+  if (tapHandlingStarted) return;
+  tapHandlingStarted = true;
+  Notifications.addNotificationResponseReceivedListener((response) => {
+    runNotificationAction(response.notification.request.content.data);
+  });
 }

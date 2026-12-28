@@ -16,7 +16,7 @@ import { Toast } from '@/components/Toast';
 import { TopPopup } from '@/components/TopPopup';
 import { Welcome } from '@/components/welcome/Welcome';
 import { loadAppConfig, loadPlaylists } from '@/lib/catalog';
-import { initNotifications } from '@/lib/notifications';
+import { initNotifications, initNotificationTapHandling } from '@/lib/notifications';
 import { registerPush } from '@/lib/push';
 import { checkSession } from '@/lib/session';
 import { openSheet, toast, useData, useLoaded, waitingTotal } from '@/lib/store';
@@ -52,6 +52,7 @@ export default function RootLayout() {
     checkSession().then((real) => {
       if (!real || session !== 'account') return;
       void initNotifications();
+      initNotificationTapHandling();
       loadPlaylists().catch((err) => err?.status !== 401 && toast(err?.message || 'Could not load series from server'));
       useData.getState().syncCoins().catch((err) => toast(err?.message || 'Could not sync coins'));
       void registerPush();
