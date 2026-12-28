@@ -48,8 +48,8 @@ export async function registerPush() {
     // A background/killed app shows the "notification" payload automatically -
     // in the foreground Firebase doesn't, so show the same thing locally.
     onMessage(messaging, async (remoteMessage: RemoteMessage) => {
-      const { title, body } = remoteMessage.notification ?? {};
-      if (title) notifyLocal(title, body ?? '', remoteMessage.data);
+      const { title, body, android } = remoteMessage.notification ?? {};
+      if (title) await notifyLocal(title, body ?? '', remoteMessage.data, android?.imageUrl);
     });
 
     // Required once a background handler is registered at all, even as a

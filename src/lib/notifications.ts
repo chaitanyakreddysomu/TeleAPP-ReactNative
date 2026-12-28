@@ -1,3 +1,4 @@
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -31,8 +32,22 @@ export async function initNotifications() {
   if (status !== 'granted') await Notifications.requestPermissionsAsync();
 }
 
-export function notifyLocal(title: string, body: string, data?: Record<string, unknown>) {
-  Notifications.scheduleNotificationAsync({ content: { title, body, data }, trigger: null }).catch(() => {});
+export async function notifyLocal(title: string, body: string, data?: Record<string, unknown>, imageUrl?: string) {
+  // expo-notifications only accepts a local file:// image, not a remote URL
+  // (unlike the system tray's own rendering of a background/killed push,
+  // which reads the remote imageUrl directly) - download it first so a
+  // foreground push still shows the same picture.
+  let image: string | undefined;
+  if (imageUrl) {
+    try {
+      const dest = `${FileSystem.cacheDirectory}notif-${Date.now()}.jpg`;
+      const { uri } = await FileSystem.downloadAsync(imageUrl, dest);
+      image = uri;
+    } catch {
+      // image failed to download - still show the notification without it
+    }
+  }
+  await Notifications.scheduleNotificationAsync({ content: { title, body, data, image }, trigger: null }).catch(() => {});
 }
 
 /**
