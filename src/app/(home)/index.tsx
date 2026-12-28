@@ -43,12 +43,14 @@ export default function Home() {
       <Hero active={focused && atTop} />
       <Header top={top} />
       <ContinueListening />
+      {/* Says Loading… until every series' episodes are in: their dates decide the order, so covers would jump around while loading. */}
+      {checked ? <SeriesRow list="arrivals" lists={lists} /> : <SeriesRow list="arrivals" lists={NO_ARRIVALS} empty="Loading…" />}
+      <SeriesRow list="done" lists={lists} />
       <MembershipRow all={all} />
       <TopRankedRow lists={lists} />
       <SeriesRow list="new" lists={lists} />
       <SeriesRow list="advance" lists={lists} empty={checked ? 'No advance episodes right now.' : 'Loading…'} />
       <SeriesRow list="paid" lists={lists} />
-      <SeriesRow list="done" lists={lists} />
       <SeriesRow list="all" lists={lists} empty={loading ? 'Loading…' : 'No series yet - check back soon.'} />
     </ScrollView>
   );
@@ -59,6 +61,7 @@ export default function Home() {
 // user may never scroll to. Capped at 10 per row plus a "Show more" tile
 // into the same full list "See all" already opens, like Spotify/Netflix do.
 const ROW_LIMIT = 10;
+const NO_ARRIVALS = getLists([]);
 
 /** One row of covers. Without any series it shows the `empty` text, or nothing at all. */
 const SeriesRow = memo(function SeriesRow({ list, lists, empty }: { list: ListKey; lists: ReturnType<typeof getLists>; empty?: string }) {

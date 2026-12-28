@@ -14,7 +14,6 @@ const push = (to: string) => {
 export const openSeries = (id: string) => push(`/series/${id}`);
 export const openList = (key: ListKey) => push(`/list/${key}`);
 export const openCoins = () => push('/coins');
-export const openDownloads = () => push('/downloads');
 export const openRefer = () => push('/refer');
 export const openLinked = () => push('/linked');
 export const openProfile = () => push('/profile');

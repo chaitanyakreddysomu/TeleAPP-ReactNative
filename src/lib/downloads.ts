@@ -1,4 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import { create } from 'zustand';
 
 import { realStreamUrl } from './catalog';
 
@@ -69,6 +70,27 @@ export function cacheAhead(episodeId: string, nextEpisodeId: string | undefined)
     .catch(() => {});
 }
 
-export function clearDownloadsCache() {
-  FileSystem.deleteAsync(DIR, { idempotent: true }).catch(() => {});
+/** Space the saved episodes take on the phone, in bytes. Profile shows it. */
+export const useCacheSize = create<{ bytes: number }>(() => ({ bytes: 0 }));
+
+export async function refreshCacheSize() {
+  // Android gives the size of everything inside a folder.
+  const info = await FileSystem.getInfoAsync(DIR).catch(() => null);
+  useCacheSize.setState({ bytes: info?.exists ? info.size : 0 });
+}
+
+/** "20 MB" */
+export function formatSize(bytes: number) {
+  const mb = bytes / 1_000_000;
+  if (mb >= 1000) return `${(mb / 1000).toFixed(1)} GB`;
+  return mb >= 1 || !bytes ? `${Math.round(mb)} MB` : 'Less than 1 MB';
+}
+
+/** Deletes the saved episodes, except `playing`: skipping inside an episode opens its file again. */
+export async function clearCache(playing?: string) {
+  chained.clear(); // so episodes played again are saved again
+  const names = await FileSystem.readDirectoryAsync(DIR).catch(() => []);
+  const old = names.filter((name) => !playing || (name !== playing && name !== `${playing}.part`));
+  await Promise.all(old.map((name) => FileSystem.deleteAsync(`${DIR}${name}`, { idempotent: true }).catch(() => {})));
+  await refreshCacheSize();
 }

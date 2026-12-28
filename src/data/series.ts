@@ -66,25 +66,53 @@ export const useSeries = (id: string) => useGetSeries()(id);
 /** Real series loaded from the backend. Sample series are excluded from every list/search/home grid - getSeries() still falls back to them for direct lookups (Hero, onboarding) that reference a fixed sample id. */
 export const getAllSeries = () => allRealSeries();
 
-export type ListKey = 'top' | 'new' | 'advance' | 'paid' | 'done' | 'all';
+export type ListKey = 'arrivals' | 'top' | 'new' | 'advance' | 'paid' | 'done' | 'all';
+const addedDates = new WeakMap<object, string>();
+/**
+ * When a series was added: the upload date of its oldest loaded episode. '' until its episodes have loaded.
+ * Remembered per episode list, because getLists runs again and again while the series load.
+ */
+function addedOn(s: Series) {
+  const episodes = realEpisodes(s.id);
+  if (!episodes) return '';
+  let oldest = addedDates.get(episodes);
+  if (oldest === undefined) {
+    oldest = episodes.reduce((min, e) => (e.created_at && (!min || e.created_at < min) ? e.created_at : min), '');
+    addedDates.set(episodes, oldest);
+  }
+  return oldest;
+}
+const byViews = (a: Series, b: Series) => (b.views ?? 0) - (a.views ?? 0);
+function newArrivals(all: Series[]) {
+  return all
+    .filter((s) => s.kind !== 'membership')
+    .map((s) => ({ s, added: addedOn(s) }))
+    .filter((x) => x.added)
+    .sort((a, b) => (a.added < b.added ? 1 : a.added > b.added ? -1 : 0))
+    .slice(0, 20)
+    .map((x) => x.s);
+}
+
 /** The rows of Home and their "See all" pages. Screens pass in useAllSeries(). */
 export function getLists(all: Series[]): Record<ListKey, { title: string; items: Series[] }> {
   return {
-    top: { title: 'Most played this week', items: [...all].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 9) },
+    arrivals: { title: 'New arrivals', items: newArrivals(all) },
+    top: { title: 'Most played this week', items: [...all].sort(byViews).slice(0, 9) },
     new: { title: 'New episodes daily', items: all.filter((s) => s.newDaily) },
     advance: { title: 'Advance episodes', items: all.filter((s) => s.kind !== 'membership' && hasAdvanceEpisodes(s)) },
     paid: { title: 'Premium series', items: all.filter((s) => s.isPaid || s.fullPrice) },
-    done: { title: 'Completed series', items: all.filter((s) => s.completed) },
+    done: { title: 'Top completed stories', items: all.filter((s) => s.completed).sort(byViews) },
     all: { title: 'All series', items: all },
   };
 }
 /** Sample-only - kept for anything not yet updated to read getLists(). */
 export const LISTS: Record<ListKey, { title: string; items: Series[] }> = {
+  arrivals: { title: 'New arrivals', items: SERIES },
   top: { title: 'Most played this week', items: TOP.map((id) => SERIES.find((s) => s.id === id) ?? SERIES[0]) },
   new: { title: 'New episodes daily', items: SERIES.filter((s) => s.newDaily) },
   advance: { title: 'Advance episodes', items: SERIES.filter((s) => !s.completed) },
   paid: { title: 'Premium series', items: SERIES.filter((s) => s.fullPrice) },
-  done: { title: 'Completed series', items: SERIES.filter((s) => s.completed) },
+  done: { title: 'Top completed stories', items: SERIES.filter((s) => s.completed) },
   all: { title: 'All series', items: SERIES },
 };
 

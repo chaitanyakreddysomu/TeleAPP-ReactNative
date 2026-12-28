@@ -1,4 +1,5 @@
-import { isValidElement, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { isValidElement, useCallback, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { RefreshCw } from 'lucide-react-native';
@@ -8,6 +9,7 @@ import { Btn, Page, T, Tap } from '@/components/kit';
 import { ActivityList, Panel, PanelRow, WalletCard } from '@/components/wallet';
 import { config } from '@/config';
 import { logOut } from '@/lib/auth';
+import { formatSize, refreshCacheSize, useCacheSize } from '@/lib/downloads';
 import { openCoins, openLinked, openRefer } from '@/lib/nav';
 import { closeMini } from '@/lib/player';
 import { openSheet, toast, useData, useUi } from '@/lib/store';
@@ -29,7 +31,8 @@ async function logOutOfAccount() {
 
 export default function Profile() {
   const linked = useData((d) => d.phone && d.google);
-  const downloads = useData((d) => d.downloads.length);
+  const cache = useCacheSize((c) => c.bytes);
+  useFocusEffect(useCallback(() => void refreshCacheSize(), []));
   const activity = useData((d) => d.activity);
   const guest = useData((d) => d.session === 'guest');
   const name = useData((d) => d.profileName) ?? config.user.name;
@@ -60,10 +63,10 @@ export default function Profile() {
         </Item>
         <Item
           icon="trash"
-          title="Clear downloaded episodes"
-          text={`${downloads} saved on this phone`}
+          title="Clear cache"
+          text={`${formatSize(cache)} cache stored on this phone`}
           chevron={false}
-          onPress={() => (downloads ? openSheet({ type: 'clear' }) : toast('No downloads to clear'))}
+          onPress={() => (cache ? openSheet({ type: 'clear' }) : toast('No cache to clear'))}
         />
         <Item icon={<RefreshCw size={22} color="#d5d8de" />} title="Check for updates" text={`Version ${currentVersion()}`} chevron={false} onPress={() => void checkForUpdate()} />
         {guest ? null : (

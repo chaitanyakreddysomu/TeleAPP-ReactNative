@@ -3,12 +3,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { EpisodeRow } from '@/components/EpisodeRow';
 import { Icon } from '@/components/Icon';
-import { Empty, Grid, Page, Round, T, Tap } from '@/components/kit';
+import { Empty, Grid, Page, T, Tap } from '@/components/kit';
 import { SlidePill } from '@/components/SlidePill';
 import { getCover } from '@/data/images';
 import { episodeTitle, useGetSeries } from '@/data/series';
 import { realEpisodes, useAllSeries } from '@/lib/catalog';
-import { openDownloads, openSeries } from '@/lib/nav';
+import { openSeries } from '@/lib/nav';
 import { splitKey, useData, useUi, type LibraryTab } from '@/lib/store';
 import { colors } from '@/theme';
 
@@ -16,19 +16,10 @@ const TABS: LibraryTab[] = ['Purchased', 'Favourites', 'History'];
 
 export default function Library() {
   const tab = useUi((u) => u.libraryTab);
-  const downloads = useData((d) => d.downloads.length);
   return (
     <Page>
       <View style={l.head}>
         <T w={700} s={32} lh={1.1} accessibilityRole="header">Library</T>
-        <View>
-          <Round icon="download" size={42} label="Downloads" onPress={openDownloads} />
-          {downloads ? (
-            <View style={l.badge}>
-              <T w={700} s={12} lh={1.2} c="#02151f">{downloads}</T>
-            </View>
-          ) : null}
-        </View>
       </View>
       <View style={l.tabs} accessibilityRole="tablist">
         <SlidePill index={TABS.indexOf(tab)} count={TABS.length} color="#3b3e45" inset={4} />
@@ -106,8 +97,7 @@ function History() {
 }
 
 const l = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 18 },
-  badge: { position: 'absolute', right: -4, top: -3, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+  head: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 20, marginBottom: 18 },
   tabs: { flexDirection: 'row', marginHorizontal: 20, marginBottom: 18, padding: 4, borderRadius: 25, backgroundColor: colors.surface },
   tab: { flex: 1, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 9, paddingHorizontal: 20 },

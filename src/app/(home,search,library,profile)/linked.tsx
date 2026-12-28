@@ -16,7 +16,7 @@ export default function Linked() {
       <BackButton />
       <H1>Linked accounts</H1>
       <T s={16} lh={1.45} c={colors.mute} style={{ marginHorizontal: 20, marginTop: -8, marginBottom: 4 }}>
-        Keep your coins and downloads safe if you change phones.
+        Keep your coins and purchases safe if you change phones.
       </T>
       <Panel>
         <Account first what="phone" icon="phone" title="Phone number" text={phone && phoneNumber ? phoneNumber : 'Share it from Telegram'} done={phone} />

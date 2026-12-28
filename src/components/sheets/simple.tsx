@@ -9,7 +9,8 @@ import { config } from '@/config';
 import { getCover } from '@/data/images';
 import { useGetSeries, useSeries, lastEpisode } from '@/data/series';
 import { api } from '@/lib/api';
-import { isRealSeries } from '@/lib/catalog';
+import { isRealSeries, realEpisodes } from '@/lib/catalog';
+import { clearCache, formatSize, useCacheSize } from '@/lib/downloads';
 import { setRepeat, setSleep, setSpeed, usePlayback, type Repeat } from '@/lib/player';
 import { closeSheet, isOpen, previewCount, toast, useData } from '@/lib/store';
 import { colors } from '@/theme';
@@ -114,17 +115,18 @@ export function EpisodesSheet() {
 }
 
 export function ClearSheet() {
-  const count = useData((d) => d.downloads.length);
+  const bytes = useCacheSize((c) => c.bytes);
+  const now = usePlayback((p) => p.now);
+  const playing = now ? realEpisodes(now.id)?.[now.n - 1]?.id : undefined;
   const clear = () => {
-    useData.getState().clearDownloads();
     closeSheet();
-    toast('Downloads cleared');
+    clearCache(playing).then(() => toast('Cache cleared'));
   };
   return (
     <View style={{ paddingTop: 26 }}>
-      <Head title={`Clear ${count} downloaded ${count === 1 ? 'episode' : 'episodes'}?`} text="Episodes you unlocked stay yours. You can download them again any time." />
-      <Btn label="Clear downloads" onPress={clear} style={b.button} />
-      <Btn label="Keep them" bg="#262a33" color={colors.ink} onPress={closeSheet} style={b.button} />
+      <Head title={`Clear ${formatSize(bytes)} of cache?`} text={`Episodes you unlocked stay yours and still play online.${playing ? ' The episode playing now is kept.' : ''}`} />
+      <Btn label="Clear cache" onPress={clear} style={b.button} />
+      <Btn label="Keep it" bg="#262a33" color={colors.ink} onPress={closeSheet} style={b.button} />
     </View>
   );
 }
@@ -156,7 +158,7 @@ export function LinkSheet({ what }: { what: 'phone' | 'google' }) {
     <View style={{ paddingTop: 26 }}>
       <Head
         title={phone ? 'Share your phone number?' : 'Connect Google?'}
-        text={phone ? `Telegram will send your number to ${config.appName}.` : 'We only use it to bring back your coins and downloads.'}
+        text={phone ? `Telegram will send your number to ${config.appName}.` : 'We only use it to bring back your coins and purchases.'}
       />
       <Btn label={phone ? 'Share number' : 'Continue with Google'} bg={colors.brand} color="#02151f" onPress={phone ? sharePhone : () => void linkGoogle()} style={b.button} />
       <Btn label="Not now" bg="#262a33" color={colors.ink} onPress={closeSheet} style={b.button} />

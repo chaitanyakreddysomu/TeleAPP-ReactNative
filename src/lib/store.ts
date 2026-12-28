@@ -8,7 +8,6 @@ import { episodePrice, getSeries } from '@/data/series';
 
 import { api } from './api';
 import { isRealSeries, loadEpisodes, markBought, realEpisodes, realSeriesGate } from './catalog';
-import { clearDownloadsCache } from './downloads';
 
 export type Progress = { id: string; n: number; p: number };
 export type Activity = { title: string; date: string; coins: number; waiting?: boolean };
@@ -32,7 +31,6 @@ type Data = {
   episodes: Flags;
   full: Flags;
   saved: string[];
-  downloads: string[];
   progress: Progress[];
   waiting: number[];
   activity: Activity[];
@@ -55,13 +53,12 @@ const START_COINS = 0;
 
 const sample: Data = {
   coins: START_COINS,
-  // Real purchases/favourites/downloads always come from something the user
-  // actually did (buying, tapping the heart, downloading) - no fake pre-owned
+  // Real purchases/favourites always come from something the user actually
+  // did (buying, tapping the heart) - no fake pre-owned
   // demo entries here, or Library would show things a new user never touched.
   episodes: {},
   full: {},
   saved: [],
-  downloads: [],
   progress: [],
   waiting: [],
   activity: [
@@ -87,8 +84,6 @@ const sample: Data = {
 
 type Actions = {
   toggleSaved: (id: string) => boolean;
-  toggleDownload: (id: string, n: number) => boolean;
-  clearDownloads: () => void;
   setProgress: (id: string, n: number, p: number) => void;
   setSession: (session: Data['session']) => void;
   /** Takes the coins and unlocks. Returns false when there are not enough coins (or the real unlock call failed). */
@@ -116,16 +111,6 @@ export const useData = create<Data & Actions>()(
           });
         }
         return on;
-      },
-      toggleDownload: (id, n) => {
-        const k = key(id, n);
-        const on = !get().downloads.includes(k);
-        set((s) => ({ downloads: on ? [...s.downloads, k] : s.downloads.filter((x) => x !== k) }));
-        return on;
-      },
-      clearDownloads: () => {
-        set({ downloads: [] });
-        clearDownloadsCache(); // also wipes the real on-disk episode cache, not just this bookmark list
       },
       setProgress: (id, n, p) => set((s) => ({ progress: [{ id, n, p }, ...s.progress.filter((x) => x.id !== id)] })),
       setSession: (session) => set({ session }),
@@ -227,7 +212,7 @@ export const useData = create<Data & Actions>()(
         const data = old as Data;
         const v2 = version < 2 ? { ...data, coins: START_COINS, activity: data.activity.filter((a) => a.title !== 'Test coins') } : data;
         const v3 = version < 3 ? { ...v2, progress: [] } : v2;
-        const v4 = version < 4 ? { ...v3, full: {}, episodes: {}, saved: [], downloads: [] } : v3;
+        const v4 = version < 4 ? { ...v3, full: {}, episodes: {}, saved: [] } : v3;
         return v4 as Data & Actions;
       },
     },
@@ -271,7 +256,6 @@ export function previewCount(d: Owned, id: string) {
   while (n < last && isOpen(d, id, n + 1)) n++;
   return Math.min(n, last);
 }
-export const downloadKey = key;
 
 /* ---------- screen state, not saved ---------- */
 export type LibraryTab = 'Purchased' | 'Favourites' | 'History';
