@@ -1,9 +1,12 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { runNotificationAction } from './nav';
+
+const LAST_ASKED_KEY = 'notif_permission_last_asked';
 
 /*
  * Shows a system notification right now, from code already running in the
@@ -21,15 +24,24 @@ Notifications.setNotificationHandler({
   }),
 });
 
-let permissionAsked = false;
+let permissionCheckedThisSession = false;
 export async function initNotifications() {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', { name: 'Default', importance: AndroidImportance.DEFAULT });
   }
-  if (permissionAsked) return;
-  permissionAsked = true;
+  if (permissionCheckedThisSession) return;
+  permissionCheckedThisSession = true;
+
   const { status } = await Notifications.getPermissionsAsync();
-  if (status !== 'granted') await Notifications.requestPermissionsAsync();
+  if (status === 'granted') return;
+
+  // Not granted - re-prompt at most once a day instead of only ever once,
+  // so someone who dismissed it keeps getting another chance to turn it on.
+  const today = new Date().toISOString().slice(0, 10);
+  const lastAsked = await AsyncStorage.getItem(LAST_ASKED_KEY).catch(() => null);
+  if (lastAsked === today) return;
+  await AsyncStorage.setItem(LAST_ASKED_KEY, today).catch(() => {});
+  await Notifications.requestPermissionsAsync();
 }
 
 export async function notifyLocal(title: string, body: string, data?: Record<string, unknown>, imageUrl?: string) {
