@@ -1,13 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { config } from '@/config';
-import { episodePrice, getSeries } from '@/data/series';
+import { episodePrice, getSeries, isSampleSeries } from '@/data/series';
 
 import { api } from './api';
-import { isRealSeries, loadEpisodes, markBought, realEpisodes, realSeriesGate } from './catalog';
+import { isRealSeries, loadEpisodes, markBought, realEpisodes, realSeriesGate, useAllSeries } from './catalog';
 
 export type Progress = { id: string; n: number; p: number };
 export type Activity = { title: string; date: string; coins: number; waiting?: boolean };
@@ -100,13 +100,13 @@ export const useData = create<Data & Actions>()(
       ...sample,
       toggleSaved: (id) => {
         const on = !get().saved.includes(id);
-        set((s) => ({ saved: on ? [...s.saved, id] : s.saved.filter((x) => x !== id) }));
+        set((s) => ({ saved: on ? [id, ...s.saved] : s.saved.filter((x) => x !== id) }));
         // Real series: persist to the account (see favourite-toggle.js) so it
         // follows across devices/reinstalls, not just this one's storage -
         // applied optimistically above already, reverted if the call fails.
         if (isRealSeries(id)) {
           api('/api/favourite-toggle', { method: 'POST', body: JSON.stringify({ playlistId: id }) }).catch(() => {
-            set((s) => ({ saved: on ? s.saved.filter((x) => x !== id) : [...s.saved, id] }));
+            set((s) => ({ saved: on ? s.saved.filter((x) => x !== id) : [id, ...s.saved.filter((x) => x !== id)] }));
             toast('Could not update favourites. Check your connection.');
           });
         }
@@ -169,7 +169,7 @@ export const useData = create<Data & Actions>()(
         try {
           const whoami = await api('/api/whoami');
           const history = await api('/api/coin-history');
-          const favourites = await api('/api/favourites').catch(() => ({ items: [] as string[] }));
+          const favourites = await api('/api/favourites').catch(() => null);
           // 403 while refer-and-earn isn't gated open yet (see referral-info.js) - keep whatever was last loaded.
           const referral = await api('/api/referral-info').catch(() => null);
           set((s) => ({
@@ -190,8 +190,9 @@ export const useData = create<Data & Actions>()(
             referralLink: referral?.referralLink ?? s.referralLink,
             // Real favourites (see favourite-toggle.js) replace whatever this
             // device had for real series - any sample-series favourite stays,
-            // since those never had a server copy to begin with.
-            saved: [...new Set([...s.saved.filter((id) => !isRealSeries(id)), ...(favourites.items ?? [])])],
+            // since those never had a server copy to begin with. When the
+            // request failed, the hearts on this phone stay as they are.
+            saved: favourites ? [...new Set<string>([...(favourites.items ?? []), ...s.saved.filter(isSampleSeries)])] : s.saved,
           }));
         } catch {
           // Offline or not logged in yet - keep whatever was last loaded/local.
@@ -255,6 +256,13 @@ export function previewCount(d: Owned, id: string) {
   let n = config.paidPreviewEpisodes;
   while (n < last && isOpen(d, id, n + 1)) n++;
   return Math.min(n, last);
+}
+
+/** The user's favourites, newest first. Leaves out series that are hidden, deleted or not loaded yet. */
+export function useFavourites() {
+  const all = useAllSeries();
+  const saved = useData((d) => d.saved);
+  return useMemo(() => saved.flatMap((id) => all.find((s) => s.id === id) ?? (isSampleSeries(id) ? getSeries(id) : [])), [all, saved]);
 }
 
 /* ---------- screen state, not saved ---------- */

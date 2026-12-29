@@ -11,11 +11,11 @@ import { Icon, Solid } from '@/components/Icon';
 import { Card, HRow, Section, T, Tap } from '@/components/kit';
 import { config } from '@/config';
 import { getCover, ranks } from '@/data/images';
-import { episodeSeconds, getLists, useGetSeries, type ListKey } from '@/data/series';
+import { episodeSeconds, getLists, useGetSeries, type ListKey, type Series } from '@/data/series';
 import { useAllSeries, useCatalog } from '@/lib/catalog';
 import { openCoins, openLibrary, openList, openSeries } from '@/lib/nav';
 import { openEpisode } from '@/lib/player';
-import { useData, waitingTotal } from '@/lib/store';
+import { useData, useFavourites, waitingTotal } from '@/lib/store';
 import { colors, useSpace } from '@/theme';
 
 export default function Home() {
@@ -43,6 +43,7 @@ export default function Home() {
       <Hero active={focused && atTop} />
       <Header top={top} />
       <ContinueListening />
+      <FavouritesRow />
       {/* Says Loading… until every series' episodes are in: their dates decide the order, so covers would jump around while loading. */}
       {checked ? <SeriesRow list="arrivals" lists={lists} /> : <SeriesRow list="arrivals" lists={NO_ARRIVALS} empty="Loading…" />}
       <SeriesRow list="done" lists={lists} />
@@ -63,26 +64,34 @@ export default function Home() {
 const ROW_LIMIT = 10;
 const NO_ARRIVALS = getLists([]);
 
-/** One row of covers. Without any series it shows the `empty` text, or nothing at all. */
 const SeriesRow = memo(function SeriesRow({ list, lists, empty }: { list: ListKey; lists: ReturnType<typeof getLists>; empty?: string }) {
-  const { title, items } = lists[list];
+  return <CoverRow {...lists[list]} empty={empty} onMore={() => openList(list)} />;
+});
+
+/** Only there when the user has a favourite. "See all" opens the Favourites tab of Library. */
+const FavouritesRow = memo(function FavouritesRow() {
+  return <CoverRow title="Favourites" items={useFavourites()} onMore={() => openLibrary('Favourites')} />;
+});
+
+/** One row of covers. Without any series it shows the `empty` text, or nothing at all. */
+function CoverRow({ title, items, empty, onMore }: { title: string; items: Series[]; empty?: string; onMore: () => void }) {
   if (!items.length && !empty) return null;
   const visible = items.slice(0, ROW_LIMIT);
   return (
-    <Section title={title} onMore={() => openList(list)}>
+    <Section title={title} onMore={onMore}>
       {items.length ? (
         <HRow>
           {visible.map((s) => (
             <Card key={s.id} s={s} />
           ))}
-          {items.length > ROW_LIMIT ? <ShowMoreCard onPress={() => openList(list)} /> : null}
+          {items.length > ROW_LIMIT ? <ShowMoreCard onPress={onMore} /> : null}
         </HRow>
       ) : (
         <T c={colors.mute} style={{ paddingHorizontal: 20 }}>{empty}</T>
       )}
     </Section>
   );
-});
+}
 
 function ShowMoreCard({ onPress, width = 148 }: { onPress: () => void; width?: number }) {
   return (

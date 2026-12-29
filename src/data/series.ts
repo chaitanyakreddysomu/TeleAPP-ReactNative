@@ -63,6 +63,8 @@ export function useGetSeries() {
 }
 export const useSeries = (id: string) => useGetSeries()(id);
 
+export const isSampleSeries = (id: string) => SERIES.some((s) => s.id === id);
+
 /** Real series loaded from the backend. Sample series are excluded from every list/search/home grid - getSeries() still falls back to them for direct lookups (Hero, onboarding) that reference a fixed sample id. */
 export const getAllSeries = () => allRealSeries();
 

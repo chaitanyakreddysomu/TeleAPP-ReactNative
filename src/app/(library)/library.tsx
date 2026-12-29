@@ -7,9 +7,9 @@ import { Empty, Grid, Page, T, Tap } from '@/components/kit';
 import { SlidePill } from '@/components/SlidePill';
 import { getCover } from '@/data/images';
 import { episodeTitle, useGetSeries } from '@/data/series';
-import { realEpisodes, useAllSeries } from '@/lib/catalog';
+import { realEpisodes, useAllSeries, useCatalog } from '@/lib/catalog';
 import { openSeries } from '@/lib/nav';
-import { splitKey, useData, useUi, type LibraryTab } from '@/lib/store';
+import { splitKey, useData, useFavourites, useUi, type LibraryTab } from '@/lib/store';
 import { colors } from '@/theme';
 
 const TABS: LibraryTab[] = ['Purchased', 'Favourites', 'History'];
@@ -82,10 +82,12 @@ function Purchased() {
 }
 
 function Favourites() {
-  const getSeries = useGetSeries();
-  const saved = useData((d) => d.saved);
-  if (!saved.length) return <Empty title="No favourites yet" text="Tap the heart on a series to keep it here." />;
-  return <Grid items={saved.map(getSeries)} />;
+  const items = useFavourites();
+  const waiting = useData((d) => d.saved.length > 0);
+  const loading = useCatalog((c) => c.loadingPlaylists);
+  if (!items.length && waiting && loading) return <T c={colors.mute} style={{ paddingHorizontal: 20 }}>Loading…</T>;
+  if (!items.length) return <Empty title="No favourites yet" text="Tap the heart on a series to keep it here." />;
+  return <Grid items={items} />;
 }
 
 function History() {
