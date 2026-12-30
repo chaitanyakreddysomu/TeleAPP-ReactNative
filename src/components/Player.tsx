@@ -8,7 +8,7 @@ import Animated, { useAnimatedStyle, type CSSAnimationKeyframes } from 'react-na
 import Svg, { Path } from 'react-native-svg';
 
 import { getCover } from '@/data/images';
-import { episodeCoverOverride, episodeTitle, isAdvance, useGetSeries } from '@/data/series';
+import { episodeCoverOverride, episodeFileNumber, episodeTitle, isAdvance, useGetSeries } from '@/data/series';
 import { ease, once } from '@/lib/motion';
 import { clock, seekTo, skipEpisode, togglePlay, usePlayback } from '@/lib/player';
 import { closePlayer, openSheet, toast, useData, useUi } from '@/lib/store';
@@ -76,7 +76,7 @@ function Content({ id, n }: { id: string; n: number }) {
         <View>
           <View style={p.head}>
             <Round icon="down" size={42} bg="#00000038" label="Close player" onPress={closePlayer} />
-            <T w={600}>{isAdvance(s, n) ? `Advance episode ${n}` : `Episode ${n} of ${s.episodes}`}</T>
+            <T w={600}>{isAdvance(s, n) ? `Advance episode ${episodeFileNumber(s, n)}` : `Episode ${n} of ${s.episodes}`}</T>
             <View style={{ width: 42 }} />
           </View>
           <Animated.View

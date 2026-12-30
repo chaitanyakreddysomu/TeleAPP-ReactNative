@@ -175,6 +175,20 @@ export const advanceEpisodeNumbers = (s: Series): number[] => {
   const last = lastEpisode(s);
   return Array.from({ length: Math.max(0, last - s.episodes) }, (_, i) => s.episodes + 1 + i);
 };
+/** Episode count excluding advance episodes (already counted within s.episodes) - used wherever "all N episodes" is shown as a purchase incentive, so the pitch doesn't include episodes that are still trickling out daily. */
+export const normalEpisodeCount = (s: Series) => s.episodes - advanceEpisodeNumbers(s).length;
+
+/**
+ * The episode number as printed in the real file name (e.g. "EP 12 - Title.mp3" -> 12),
+ * not just n's position in the loaded list - a series with numbering gaps or merged-range
+ * files can have a file printed "EP 12" sitting at array position 11, so n alone isn't
+ * reliable for display. Falls back to n for sample series or a file name with no number.
+ */
+export const episodeFileNumber = (s: Series, n: number): number => {
+  const real = realEpisodes(s.id)?.[n - 1];
+  const match = real?.file_name?.match(/(\d+)/);
+  return match ? parseInt(match[1], 10) : n;
+};
 export function releaseDay(s: Series, n: number) {
   const day = new Date();
   day.setDate(day.getDate() + n - s.episodes);

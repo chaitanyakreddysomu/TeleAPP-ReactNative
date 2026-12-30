@@ -6,7 +6,7 @@ import Animated, { type CSSAnimationKeyframes } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { getCover } from '@/data/images';
-import { episodePrice, episodeSeconds, episodeTitle, getSeries, isAdvance, releaseDay, useSeries } from '@/data/series';
+import { episodeFileNumber, episodePrice, episodeTitle, getSeries, isAdvance, normalEpisodeCount, releaseDay, useSeries } from '@/data/series';
 import { isRealSeries } from '@/lib/catalog';
 import { ease, once, riseIn } from '@/lib/motion';
 import { openCoins, openSeries } from '@/lib/nav';
@@ -91,9 +91,7 @@ export function UnlockSheet({ want }: { want: Unlock }) {
         </View>
       </View>
       <T w={700} s={26} lh={1.15} style={u.mid}>{full ? s.name : episodeTitle(s, want.n)}</T>
-      <T s={16} lh={1.45} c="#ffffffb8" style={[u.mid, { marginTop: 3 }]}>
-        {full ? `All ${s.episodes} episodes` : `${s.name} · Ep ${want.n} · ${Math.round(episodeSeconds(s, want.n) / 60)} min`}
-      </T>
+      <T s={16} lh={1.45} c="#ffffffb8" style={[u.mid, { marginTop: 3 }]}>{full ? `All ${normalEpisodeCount(s)} episodes` : s.name}</T>
       {!want.full && isAdvance(s, want.n) ? (
         <T w={600} c={colors.coin} style={[u.mid, { marginTop: 10 }]}>
           {isRealSeries(s.id) ? 'Advance episode' : `Comes out on ${releaseDay(s, want.n)}. Listen to it today.`}
@@ -102,8 +100,8 @@ export function UnlockSheet({ want }: { want: Unlock }) {
       {/* "Unlock full series" (PaidCard) always opens with want.full already true - that flow is full-series-only, so the episode-vs-full picker only shows when a locked single episode was tapped instead. */}
       {s.fullPrice && !want.full ? (
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 22 }} accessibilityRole="radiogroup">
-          <Choice on={!full} accent={s.accent} title="This episode" price={episodePrice(s, want.n)} note={`Ep ${want.n} only`} onPress={() => pick(false)} />
-          <Choice on={full} accent={s.accent} title="Full series" price={s.fullPrice} note={`${s.episodes} episodes`} onPress={() => pick(true)} />
+          <Choice on={!full} accent={s.accent} title="This episode" price={episodePrice(s, want.n)} note={`Ep ${episodeFileNumber(s, want.n)} only`} onPress={() => pick(false)} />
+          <Choice on={full} accent={s.accent} title="Full series" price={s.fullPrice} note={`${normalEpisodeCount(s)} episodes`} onPress={() => pick(true)} />
         </View>
       ) : null}
       {coins >= price ? (

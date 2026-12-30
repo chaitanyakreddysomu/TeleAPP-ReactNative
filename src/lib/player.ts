@@ -1,13 +1,14 @@
 import { create } from 'zustand';
 
 import { coverArtworkUri } from '@/data/images';
-import { episodeSeconds, episodeTitle, getSeries, lastEpisode } from '@/data/series';
+import { episodeSeconds, episodeTitle, getSeries, isAdvance, lastEpisode } from '@/data/series';
 
 import { isRealSeries, loadEpisodes, realEpisodes, realStreamUrl, trackView } from './catalog';
 import { cacheAhead, cachedUri } from './downloads';
 import { engine } from './engine';
 import { initNotifications } from './notifications';
 import { isOpen, openPlayer, openSheet, toast, useData } from './store';
+import { vibrateFail } from './vibrate';
 
 /** Plays for every episode until you add real audio links in data/series.ts. */
 const SAMPLE = require('@/assets/audio/sample.mp3') as number;
@@ -163,11 +164,15 @@ export function skipEpisode(by: 1 | -1) {
   if (n > lastEpisode(getSeries(now.id))) return pause();
   if (isOpen(useData.getState(), now.id, n)) return play(now.id, n, 0);
   pause();
+  vibrateFail();
   const s = getSeries(now.id);
-  // Ran out of the series' free preview while auto-advancing, not just one
-  // paid-on-its-own episode - show the same "take premium" upsell card the
-  // episode list already uses, instead of the generic pick-one-or-buy-all sheet.
-  if (s.fullPrice) return openSheet({ type: 'freeDone', id: now.id });
+  // Ran out of the series' free preview while auto-advancing (not an advance
+  // episode, which is individually buyable on its own) - show the same "take
+  // premium" upsell card the episode list already uses. An advance episode
+  // still gets the normal pick-one-or-buy-all sheet, same as tapping it
+  // directly from the episode list would, so a not-yet-owned series doesn't
+  // lose the per-episode option just because you reached it via auto-advance.
+  if (s.fullPrice && !isAdvance(s, n)) return openSheet({ type: 'freeDone', id: now.id });
   openSheet({ type: 'unlock', want: { id: now.id, n, full: false } });
 }
 
