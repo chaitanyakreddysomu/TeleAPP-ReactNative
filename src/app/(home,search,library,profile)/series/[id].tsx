@@ -310,12 +310,20 @@ function About({ s }: { s: Series }) {
   );
 }
 
+const SIMILAR_COUNT = 6;
+const byViewsDesc = (a: Series, b: Series) => (b.views ?? 0) - (a.views ?? 0);
+
+// Always fills up to SIMILAR_COUNT: same-genre series first (by views), then
+// tops up any remaining slots with the highest-viewed series overall - so a
+// genre with fewer than SIMILAR_COUNT series, or no genre at all, still ends
+// up with a full row instead of a short one.
 function Similar({ s }: { s: Series }) {
-  const same = (x: Series) => Number(x.genre === s.genre);
-  const items = useAllSeries()
-    .filter((x) => x.id !== s.id)
-    .sort((a, b) => same(b) - same(a));
-  return <Grid items={items.slice(0, 4)} />;
+  const all = useAllSeries().filter((x) => x.id !== s.id);
+  const sameGenre = (s.genre ? all.filter((x) => x.genre === s.genre) : []).sort(byViewsDesc);
+  const sameGenreIds = new Set(sameGenre.map((x) => x.id));
+  const rest = all.filter((x) => !sameGenreIds.has(x.id)).sort(byViewsDesc);
+  const items = [...sameGenre, ...rest].slice(0, SIMILAR_COUNT);
+  return <Grid items={items} />;
 }
 
 const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
