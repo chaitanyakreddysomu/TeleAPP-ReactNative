@@ -46,6 +46,15 @@ type Data = {
   referralLink: string | null;
   /** null until the user logs in. Guest is the test button on the login screen. */
   session: null | 'guest' | 'account';
+  /**
+   * The real in-flight coin purchase claim (see start-coin-claim.js) - exists
+   * from the moment the pay sheet's QR is shown, well before "I have paid" is
+   * tapped, so its ref id can be baked into the UPI note for the backend's
+   * auto-match webhook (coin-auto-match.js) to match against a forwarded GPay
+   * notification. null once resolved (approved/rejected) or before any
+   * purchase is in progress.
+   */
+  claim: { claimId: string; refId: string; coins: number; submitted: boolean } | null;
 };
 
 /** Coins a new user starts with. */
@@ -80,6 +89,7 @@ const sample: Data = {
   profileHandle: null,
   referralLink: null,
   session: null,
+  claim: null,
 };
 
 type Actions = {
@@ -88,7 +98,10 @@ type Actions = {
   setSession: (session: Data['session']) => void;
   /** Takes the coins and unlocks. Returns false when there are not enough coins (or the real unlock call failed). */
   buy: (u: Unlock) => Promise<boolean>;
-  requestCoins: (coins: number) => Promise<void>;
+  /** Creates the real claim the moment the pay sheet's QR needs to show - see coin-claim-escalate.js for what happens if it's never submitted or auto-matched. */
+  startCoinClaim: (coins: number) => Promise<void>;
+  /** "I have paid" - flags the existing claim for manual admin review. Returns false if the claim was already resolved (e.g. auto-matched first). */
+  submitCoinClaim: () => Promise<boolean>;
   approveCoins: () => { before: number; added: number };
   /** Replaces local coins/activity with the real account's, once logged in - see lib/catalog.ts's loadPlaylists for the series-list equivalent. */
   syncCoins: () => Promise<void>;
@@ -143,17 +156,24 @@ export const useData = create<Data & Actions>()(
         }));
         return true;
       },
-      requestCoins: async (coins) => {
-        // The real claim (see coin-claim.js) is the one the admin actually
-        // sees and approves in Telegram - it must go through before the
-        // local "waiting" state is shown, or a rejected/failed request (wrong
-        // amount, the 12am-6am IST pause, no network) would look identical to
-        // a real pending one with nothing ever reaching the admin.
-        await api('/api/coin-claim', { method: 'POST', body: JSON.stringify({ coins }) });
+      startCoinClaim: async (coins) => {
+        // Matches the web Mini App's flow exactly (see BuyCoins.jsx/
+        // start-coin-claim.js): the claim and its ref id exist from the
+        // moment the QR is shown, since a matching UPI notification can
+        // auto-approve it before "I have paid" is ever tapped.
+        const res = await api('/api/start-coin-claim', { method: 'POST', body: JSON.stringify({ coins }) });
+        set({ claim: { claimId: res.claimId, refId: res.refId, coins: res.coins, submitted: false }, waiting: [res.coins] });
+      },
+      submitCoinClaim: async () => {
+        const claim = get().claim;
+        if (!claim) return false;
+        const res = await api('/api/coin-claim', { method: 'POST', body: JSON.stringify({ claimId: claim.claimId }) });
+        if (res.status !== 'pending') return false; // already resolved (e.g. auto-matched first) - nothing to submit
         set((s) => ({
-          waiting: [...s.waiting, coins],
-          activity: [{ title: `Buying ${coins} coins`, date: today(), coins, waiting: true }, ...s.activity],
+          claim: s.claim ? { ...s.claim, submitted: true } : s.claim,
+          activity: [{ title: `Buying ${claim.coins} coins`, date: today(), coins: claim.coins, waiting: true }, ...s.activity],
         }));
+        return true;
       },
       approveCoins: () => {
         const before = get().coins;
@@ -161,6 +181,7 @@ export const useData = create<Data & Actions>()(
         set((s) => ({
           coins: before + added,
           waiting: [],
+          claim: null,
           activity: s.activity.map((a) => (a.waiting ? { title: `Bought ${a.coins} coins`, date: a.date, coins: a.coins } : a)),
         }));
         return { before, added };
@@ -175,6 +196,17 @@ export const useData = create<Data & Actions>()(
           set((s) => ({
             coins: whoami.coins ?? 0,
             waiting: whoami.pendingCoinClaim ? [whoami.pendingCoinClaim.coins] : [],
+            // Keeps `claim` resumable across app restarts/foreground and
+            // reflects auto-match/admin resolution (it goes back to null the
+            // moment whoami stops returning a pending claim at all).
+            claim: whoami.pendingCoinClaim
+              ? {
+                  claimId: whoami.pendingCoinClaim.id,
+                  refId: whoami.pendingCoinClaim.ref_id,
+                  coins: whoami.pendingCoinClaim.coins,
+                  submitted: !!whoami.pendingCoinClaim.submitted,
+                }
+              : null,
             activity: (history.items || []).map((it: { title: string; at: string; coins: number; pending?: boolean }) => ({
               title: it.title,
               date: new Date(it.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
@@ -271,7 +303,6 @@ export type SheetState =
   | { type: 'unlock'; want: Unlock }
   | { type: 'freeDone'; id: string }
   | { type: 'won'; want: Unlock; before: number }
-  | { type: 'pay'; amount: number }
   | { type: 'review'; sent: boolean }
   | { type: 'approved'; before: number; added: number }
   | { type: 'sleep' }
@@ -299,9 +330,18 @@ type Ui = {
   want: Unlock | null;
   /** Series whose list should animate in after a full unlock. */
   fresh: string | null;
+  /**
+   * Set right after handing off to the UPI app (see payWithUpi in
+   * components/sheets/coins.tsx) - there's no QR popup anymore to leave the
+   * pending-payment feedback on screen, so _layout.tsx's AppState listener
+   * checks this when the app comes back to the foreground and pops the
+   * "Waiting for review" sheet itself, then clears it.
+   */
+  awaitingUpiReturn: boolean;
 };
 export const useUi = create<Ui>(() => ({
   sheet: null, playerOpen: false, toast: null, splash: 'on', welcome: 'start', sessionEnded: false, featured: 0, libraryTab: 'Purchased', pack: 50, want: null, fresh: null,
+  awaitingUpiReturn: false,
 }));
 
 export const openSheet = (sheet: SheetState) => useUi.setState(sheet.type === 'unlock' ? { sheet, want: sheet.want } : { sheet });

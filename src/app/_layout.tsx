@@ -19,7 +19,7 @@ import { loadAppConfig, loadPlaylists } from '@/lib/catalog';
 import { initNotifications, initNotificationTapHandling } from '@/lib/notifications';
 import { registerPush } from '@/lib/push';
 import { checkSession } from '@/lib/session';
-import { openSheet, toast, useData, useLoaded, waitingTotal } from '@/lib/store';
+import { openSheet, toast, useData, useLoaded, useUi, waitingTotal } from '@/lib/store';
 import { colors } from '@/theme';
 
 const COIN_POLL_MS = 5000;
@@ -78,8 +78,15 @@ export default function RootLayout() {
       const resumed = !!appState.current?.match(/inactive|background/) && next === 'active';
       appState.current = next;
       if (!resumed) return;
-      checkSession().then((real) => {
-        if (real) useData.getState().syncCoins().catch(() => {});
+      const returningFromUpi = useUi.getState().awaitingUpiReturn;
+      if (returningFromUpi) useUi.setState({ awaitingUpiReturn: false });
+      checkSession().then(async (real) => {
+        if (!real) return;
+        await useData.getState().syncCoins().catch(() => {});
+        // There's no QR popup left on screen to show this is in progress -
+        // surface the same "Waiting for review" feedback here instead, once,
+        // right after handing off to the UPI app and coming back.
+        if (returningFromUpi && useData.getState().claim) openSheet({ type: 'review', sent: false });
       });
     });
     return () => sub.remove();

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import QRCode from 'react-native-qrcode-svg';
 import Animated, { type CSSAnimationKeyframes } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -15,38 +14,28 @@ import { Btn, T, Tap } from '../kit';
 import { Burst, CloseX, Glow } from './parts';
 import { buyNow } from './unlock';
 
-const upiLink = (amount: number) =>
-  `upi://pay?pa=${encodeURIComponent(config.upiId)}&pn=${encodeURIComponent(config.upiName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(`${amount} coins`)}`;
+// `note` carries the claim's ref id (e.g. "coin3sa5x - 50") so the backend's
+// auto-match webhook (coin-auto-match.js) can find it in a forwarded
+// GPay/PhonePe/Paytm notification - see BuyCoins.jsx on the web Mini App,
+// which does the same thing.
+const upiLink = (amount: number, note: string) =>
+  `upi://pay?pa=${encodeURIComponent(config.upiId)}&pn=${encodeURIComponent(config.upiName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(note)}`;
 
-export function PaySheet({ amount }: { amount: number }) {
-  const ready = !!config.upiId;
-  const openUpi = () => {
-    if (!ready) return toast('Add your UPI ID in src/config.ts');
-    Linking.openURL(upiLink(amount)).catch(() => toast('No UPI app found on this phone'));
-  };
-  const paid = async () => {
-    try {
-      await useData.getState().requestCoins(amount);
-      openSheet({ type: 'review', sent: true });
-    } catch (err) {
-      toast((err as Error)?.message || 'Could not send this request to the admin. Try again.');
-    }
-  };
-  return (
-    <View style={{ paddingTop: 26, paddingHorizontal: 22 }}>
-      <CloseX />
-      <T w={700} s={24} lh={1.15} style={c.mid}>{`Pay ₹${amount}`}</T>
-      <T s={16} lh={1.45} c={colors.mute} style={[c.mid, { marginTop: 4, marginBottom: 16, paddingHorizontal: 8 }]}>
-        {`Scan the QR or open your UPI app. Your ${amount} coins are added after admin review.`}
-      </T>
-      <View style={c.qr}>
-        <QRCode value={ready ? upiLink(amount) : 'Sample QR from an app design preview. No payment.'} size={174} />
-      </View>
-      {ready ? null : <T s={13} c={colors.mute} style={[c.mid, { marginTop: 8 }]}>Sample QR for this preview</T>}
-      <Btn label="Open UPI app" bg={colors.brand} color="#02151f" icon={<Icon name="phone" size={19} color="#02151f" />} style={{ marginTop: 18 }} onPress={openUpi} />
-      <Btn label="I have paid" bg="#262a33" color={colors.ink} style={{ marginTop: 10 }} onPress={paid} />
-    </View>
-  );
+// Creates the real claim (so a ref id exists for the auto-match webhook to
+// find), then hands straight off to the UPI app - no QR, no popup. Coins.tsx
+// (the amount-picker screen) calls this directly from its "Pay" button.
+export async function payWithUpi(amount: number) {
+  if (!config.upiId) return toast('Add your UPI ID in src/config.ts');
+  try {
+    await useData.getState().startCoinClaim(amount);
+    const claim = useData.getState().claim;
+    if (!claim) throw new Error('Could not start this payment. Try again.');
+    const note = `${claim.refId} - ${claim.coins}`;
+    useUi.setState({ awaitingUpiReturn: true });
+    await Linking.openURL(upiLink(claim.coins, note)).catch(() => toast('No UPI app found on this phone'));
+  } catch (err) {
+    toast((err as Error)?.message || 'Could not start this payment. Try again.');
+  }
 }
 
 /* ---------- waiting for the admin ---------- */
@@ -161,7 +150,6 @@ export function ApprovedSheet({ before, added }: { before: number; added: number
 
 const c = StyleSheet.create({
   mid: { textAlign: 'center' },
-  qr: { alignSelf: 'center', padding: 20, borderRadius: 24, backgroundColor: '#fff' },
   clock: { width: 104, height: 104, borderRadius: 52, alignSelf: 'center', marginTop: 22, marginBottom: 24, backgroundColor: '#f3c34e24', alignItems: 'center', justifyContent: 'center' },
   pulse: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 52, borderWidth: 2, borderColor: colors.coin },
   stepLine: { position: 'absolute', top: 12, left: '-50%', right: '50%', height: 2, marginHorizontal: 19 },

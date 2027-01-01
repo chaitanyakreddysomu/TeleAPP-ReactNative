@@ -7,7 +7,7 @@ import { closeSheet, useUi, type SheetState } from '@/lib/store';
 import { useSlideUpPanel } from '@/lib/swipe';
 import { useSpace } from '@/theme';
 
-import { ApprovedSheet, PaySheet, ReviewSheet } from './coins';
+import { ApprovedSheet, ReviewSheet } from './coins';
 import { AboutSheet, ClearSheet, EpisodesSheet, LinkSheet, RepeatSheet, SleepSheet, SpeedSheet } from './simple';
 import { UpdateSheet } from './update';
 import { FreeWallSheet, UnlockSheet, WonSheet } from './unlock';
@@ -82,8 +82,6 @@ function Content({ sheet }: { sheet: SheetState }): ReactNode {
       return <FreeWallSheet id={sheet.id} />;
     case 'won':
       return <WonSheet want={sheet.want} before={sheet.before} />;
-    case 'pay':
-      return <PaySheet amount={sheet.amount} />;
     case 'review':
       return <ReviewSheet sent={sheet.sent} />;
     case 'approved':

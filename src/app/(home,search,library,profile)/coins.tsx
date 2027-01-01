@@ -1,9 +1,10 @@
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { BackButton, Btn, Page, T, Tap } from '@/components/kit';
+import { payWithUpi } from '@/components/sheets/coins';
 import { ActivityList, WalletCard } from '@/components/wallet';
 import { config } from '@/config';
-import { openSheet, toast, useData, useUi } from '@/lib/store';
+import { toast, useData, useUi } from '@/lib/store';
 import { colors, noOutline } from '@/theme';
 
 const setPack = (pack: number) => useUi.setState({ pack });
@@ -49,7 +50,7 @@ export default function Coins() {
           if (!pack) return toast('Enter an amount first');
           if (pack < MIN_COINS) return toast(`Minimum amount is ${MIN_COINS} coins`);
           if (pack > MAX_COINS) return toast(`Maximum amount is ${MAX_COINS} coins`);
-          openSheet({ type: 'pay', amount: pack });
+          payWithUpi(pack);
         }}
       />
       <T w={650} s={21} style={{ marginHorizontal: 20, marginTop: 30 }}>Coin activity</T>
