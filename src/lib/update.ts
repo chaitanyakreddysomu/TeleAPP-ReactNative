@@ -54,11 +54,37 @@ export async function checkForUpdate() {
 export async function downloadApk(url: string, onProgress: (fraction: number) => void) {
   if (!FileSystem.cacheDirectory) throw new Error('No cache directory available');
   const fileUri = `${FileSystem.cacheDirectory}update.apk`;
+  // A previous failed/cancelled attempt can leave a stale (partial or corrupt)
+  // file at this fixed path - remove it so a fresh download can't be mistaken
+  // for one that already finished.
+  await FileSystem.deleteAsync(fileUri, { idempotent: true });
+
   const task = FileSystem.createDownloadResumable(url, fileUri, {}, ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
     if (totalBytesExpectedToWrite > 0) onProgress(totalBytesWritten / totalBytesExpectedToWrite);
   });
-  const result = await task.downloadAsync();
+
+  const result = await Promise.race([
+    task.downloadAsync(),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Download timed out')), 120000)),
+  ]).catch(async (err) => {
+    await FileSystem.deleteAsync(fileUri, { idempotent: true });
+    throw err;
+  });
   if (!result) throw new Error('Download did not complete');
+  if (result.status < 200 || result.status >= 300) {
+    await FileSystem.deleteAsync(fileUri, { idempotent: true });
+    throw new Error(`Download failed (HTTP ${result.status})`);
+  }
+
+  // GitHub's asset redirect can occasionally resolve to a small HTML/JSON
+  // error body instead of the APK while still reporting 200 - catch that
+  // before handing a bad file to the installer.
+  const info = await FileSystem.getInfoAsync(fileUri);
+  if (!info.exists || (info.size ?? 0) < 1_000_000) {
+    await FileSystem.deleteAsync(fileUri, { idempotent: true });
+    throw new Error('Downloaded file looks incomplete');
+  }
+
   return result.uri;
 }
 

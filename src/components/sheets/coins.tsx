@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import Animated, { type CSSAnimationKeyframes } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { config } from '@/config';
 import { getSeries } from '@/data/series';
 import { ease, once, riseIn } from '@/lib/motion';
 import { canUnlock, closeSheet, openSheet, toast, unlockPrice, useData, useUi, waitingTotal } from '@/lib/store';
-import { openUpiChooser } from '@/lib/upiChooser';
 import { colors, mix } from '@/theme';
 
 import { Icon, Solid } from '../Icon';
@@ -15,15 +13,27 @@ import { Btn, T, Tap } from '../kit';
 import { Burst, CloseX, Glow } from './parts';
 import { buyNow } from './unlock';
 
+// Google Pay (and others) treat a upi:// intent launched directly by another
+// app as suspicious and can decline the payment "for security reasons" -
+// opening it from a real browser instead doesn't trip that check, which is
+// why the web Mini App (BuyCoins.jsx/upi-payment.html, same static page used
+// here) never hit this and the app did. So instead of building a upi:// link
+// and handing it to an app-picker intent ourselves, this opens the web app's
+// hosted upi-payment.html over https - the system browser loads it and it
+// redirects to upi:// itself, the same way tapping the link on the website
+// already works.
+const UPI_PAYMENT_PAGE = 'https://telewebapptp.netlify.app/upi-payment.html';
+
 // `note` carries the claim's ref id (e.g. "coin3sa5x - 50") so the backend's
 // auto-match webhook (coin-auto-match.js) can find it in a forwarded
 // GPay/PhonePe/Paytm notification - see BuyCoins.jsx on the web Mini App,
-// which does the same thing. `refId` also goes in as `tr` - the UPI spec's
-// transaction reference id. Without it, some apps (Samsung Pay in
-// particular) reject the payment with "transaction not allowed" after the
-// PIN is entered, even though GPay accepts the same link fine without it.
-const upiLink = (amount: number, note: string, refId: string) =>
-  `upi://pay?pa=${encodeURIComponent(config.upiId)}&pn=${encodeURIComponent(config.upiName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(refId)}`;
+// which does the same thing. `ref` also becomes the UPI spec's `tr`
+// (transaction reference id) on the payment page - without it, some apps
+// (Samsung Pay in particular) reject the payment with "transaction not
+// allowed" after the PIN is entered, even though GPay accepts the same link
+// fine without it.
+const upiPaymentUrl = (amount: number, note: string, refId: string) =>
+  `${UPI_PAYMENT_PAGE}?amount=${amount}&note=${encodeURIComponent(note)}&ref=${encodeURIComponent(refId)}`;
 
 // Creates the real claim (so a ref id exists for the auto-match webhook to
 // find), then hands straight off to the UPI app's picker - no QR, no popup.
@@ -32,7 +42,6 @@ const upiLink = (amount: number, note: string, refId: string) =>
 // re-paying the same claim while one is in flight would reuse the same ref
 // id, so a second real payment could never get its own auto-match.
 export async function payWithUpi(amount: number) {
-  if (!config.upiId) return toast('Add your UPI ID in src/config.ts');
   try {
     await useData.getState().startCoinClaim(amount);
     const claim = useData.getState().claim;
@@ -44,11 +53,11 @@ export async function payWithUpi(amount: number) {
   }
 }
 
-/** Reopens the chooser for an already-existing claim, without creating a new
- * one - used by payWithUpi above and by the Coins screen's "Open UPI app
- * again" button while a claim is still pending. */
+/** Reopens the payment page for an already-existing claim, without creating
+ * a new one - used by payWithUpi above and by the Coins screen's "Open UPI
+ * app again" button while a claim is still pending. */
 export function reopenUpi(coins: number, refId: string) {
-  openUpiChooser(upiLink(coins, `${refId} - ${coins}`, refId), 'Pay with');
+  Linking.openURL(upiPaymentUrl(coins, `${refId} - ${coins}`, refId));
 }
 
 /* ---------- waiting for the admin ---------- */

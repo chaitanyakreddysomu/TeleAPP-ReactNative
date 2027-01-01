@@ -20,8 +20,8 @@ export function UpdateSheet({ version, url }: { version: string; url: string }) 
     try {
       setFileUri(await downloadApk(url, setProgress));
       setPhase('downloaded');
-    } catch {
-      toast('Download failed - try again');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Download failed - try again');
       setPhase('idle');
     }
   };
