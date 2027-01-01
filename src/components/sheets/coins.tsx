@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { type CSSAnimationKeyframes } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -7,6 +7,7 @@ import { config } from '@/config';
 import { getSeries } from '@/data/series';
 import { ease, once, riseIn } from '@/lib/motion';
 import { canUnlock, closeSheet, openSheet, toast, unlockPrice, useData, useUi, waitingTotal } from '@/lib/store';
+import { openUpiChooser } from '@/lib/upiChooser';
 import { colors, mix } from '@/theme';
 
 import { Icon, Solid } from '../Icon';
@@ -17,25 +18,37 @@ import { buyNow } from './unlock';
 // `note` carries the claim's ref id (e.g. "coin3sa5x - 50") so the backend's
 // auto-match webhook (coin-auto-match.js) can find it in a forwarded
 // GPay/PhonePe/Paytm notification - see BuyCoins.jsx on the web Mini App,
-// which does the same thing.
-const upiLink = (amount: number, note: string) =>
-  `upi://pay?pa=${encodeURIComponent(config.upiId)}&pn=${encodeURIComponent(config.upiName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(note)}`;
+// which does the same thing. `refId` also goes in as `tr` - the UPI spec's
+// transaction reference id. Without it, some apps (Samsung Pay in
+// particular) reject the payment with "transaction not allowed" after the
+// PIN is entered, even though GPay accepts the same link fine without it.
+const upiLink = (amount: number, note: string, refId: string) =>
+  `upi://pay?pa=${encodeURIComponent(config.upiId)}&pn=${encodeURIComponent(config.upiName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(refId)}`;
 
 // Creates the real claim (so a ref id exists for the auto-match webhook to
-// find), then hands straight off to the UPI app - no QR, no popup. Coins.tsx
-// (the amount-picker screen) calls this directly from its "Pay" button.
+// find), then hands straight off to the UPI app's picker - no QR, no popup.
+// Coins.tsx (the amount-picker screen) calls this directly from its "Pay"
+// button, only when there's no claim already pending (see its own guard) -
+// re-paying the same claim while one is in flight would reuse the same ref
+// id, so a second real payment could never get its own auto-match.
 export async function payWithUpi(amount: number) {
   if (!config.upiId) return toast('Add your UPI ID in src/config.ts');
   try {
     await useData.getState().startCoinClaim(amount);
     const claim = useData.getState().claim;
     if (!claim) throw new Error('Could not start this payment. Try again.');
-    const note = `${claim.refId} - ${claim.coins}`;
     useUi.setState({ awaitingUpiReturn: true });
-    await Linking.openURL(upiLink(claim.coins, note)).catch(() => toast('No UPI app found on this phone'));
+    reopenUpi(claim.coins, claim.refId);
   } catch (err) {
     toast((err as Error)?.message || 'Could not start this payment. Try again.');
   }
+}
+
+/** Reopens the chooser for an already-existing claim, without creating a new
+ * one - used by payWithUpi above and by the Coins screen's "Open UPI app
+ * again" button while a claim is still pending. */
+export function reopenUpi(coins: number, refId: string) {
+  openUpiChooser(upiLink(coins, `${refId} - ${coins}`, refId), 'Pay with');
 }
 
 /* ---------- waiting for the admin ---------- */
